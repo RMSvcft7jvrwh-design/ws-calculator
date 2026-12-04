@@ -36,23 +36,11 @@
   opacity: .36;
   pointer-events: none;
 }
-.clock button::after {
-  content: "";
-  width: clamp(7px, 2.4vw, 12px);
-  aspect-ratio: 1;
-  box-sizing: border-box;
-  border: 1px solid currentColor;
-  border-radius: 1px;
-  transform: rotate(45deg);
-  opacity: .55;
-  pointer-events: none;
-}
 .clock button.on {
   border-color: var(--card-on-edge);
   background: linear-gradient(155deg, var(--card-on-top), var(--card-on-bottom));
   color: var(--card-on-ink);
 }
-.clock button.on::after {background: currentColor; opacity: .92;}
 .clock button:active {filter: brightness(.85);}
 @media (prefers-color-scheme: light) {
   .clock {--card-off: #edf1f5; --card-off-edge: #b7c2cf; --card-off-ink: #62758a;}
