@@ -1,0 +1,144 @@
+"""Mobile viewport, input and real Service Worker offline regression.
+
+Requires Playwright and its Chromium browser (or BROWSER=webkit).
+Run from the repository with: python3 tests/browser.py
+"""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+import ssl
+import socket
+import statistics
+import subprocess
+import tempfile
+from threading import Event, Thread
+
+from playwright.sync_api import sync_playwright, expect
+
+
+network_down = Event()
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if network_down.is_set():
+            # Drop transport instead of returning an HTTP error. This also
+            # works in WebKit builds whose offline emulation blocks navigations
+            # before their Service Worker sees them.
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            self.close_connection = True
+            return
+        super().do_GET()
+
+    def log_message(self, *args):
+        pass
+
+
+def run(url):
+    with sync_playwright() as playwright:
+        browser_type = os.getenv('BROWSER', 'chromium')
+        flags = ['--ignore-certificate-errors', '--no-sandbox'] if browser_type == 'chromium' else []
+        browser = getattr(playwright, browser_type).launch(args=flags, executable_path=os.getenv('BROWSER_EXECUTABLE'))
+        context = browser.new_context(**playwright.devices['iPhone 14'],
+                                      ignore_https_errors=True, service_workers='allow')
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda exc: errors.append(str(exc)))
+        page.goto(url)
+        expect(page.locator('#start')).to_have_text('開始：1-4')
+        expect(page.locator('#dist .pct')).to_have_text(['79.53%', '20.47%', '0.00%', '0.00%'])
+        expect(page.locator('#refresh-fields')).to_be_hidden()
+        expect(page.locator('#refresh-result')).to_be_hidden()
+
+        # Real tap uses the portrait card controls, not just select values.
+        page.select_option('#lv', '3')
+        page.locator('#clock button').nth(5).tap()
+        expect(page.locator('#start')).to_have_text('開始：3-6')
+        page.select_option('#count', '1')
+        page.get_by_label('1回目の打点', exact=True).select_option('1')
+        expect(page.locator('#dist .pct').last).to_have_text('69.23%')
+        off = page.locator('#dist').inner_text()
+        page.check('#refresh')
+        expect(page.locator('#refresh-fields')).to_be_visible()
+        page.fill('#waitingCX', '1')
+        expect(page.locator('#refresh-error')).to_be_visible()
+        expect(page.locator('#refresh-result')).to_be_hidden()
+        page.fill('#waiting', '8')
+        page.fill('#waitingCX', '0')
+        page.locator('#n').evaluate("(el) => { el.value = '1'; el.dispatchEvent(new Event('input')); }")
+        page.locator('#c').evaluate("(el) => { el.value = '1'; el.dispatchEvent(new Event('input')); }")
+        expect(page.locator('#kill')).to_have_text('100.00%')
+        expect(page.locator('#unknown')).to_have_text('未計算率：0.00%')
+        page.uncheck('#refresh')
+        expect(page.locator('#unknown')).to_have_text('リフ未計算：100.00%（各確率は下限）')
+        assert off.endswith('69.23%')
+        page.check('#refresh')
+        expect(page.locator('#kill')).to_have_text('100.00%')
+
+        # Ensure no horizontal page scroll, except the intentional hit selector strip.
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.wait_for_function("navigator.serviceWorker.controller !== null", timeout=10000)
+        if browser_type == 'chromium':
+            context.set_offline(True)
+        else:
+            network_down.set()
+        # The installed manifest starts at index.html; exercise that path,
+        # then reload the shared root URL in the separate window.
+        page = context.new_page()
+        page.on('pageerror', lambda exc: errors.append(str(exc)))
+        page.goto(url + 'index.html')
+        page.goto(url + '?offline=1')
+        expect(page.locator('#refresh')).to_be_checked()
+        expect(page.locator('#kill')).to_have_text('100.00%')
+        page.select_option('#ck', '5')
+        expect(page.locator('#kill')).to_have_text('0.00%')
+        page.uncheck('#refresh')
+        expect(page.locator('#refresh-fields')).to_be_hidden()
+        expect(page.locator('#kill')).to_be_hidden()
+        context.set_offline(False)
+        network_down.clear()
+        page.locator('#reset').tap()
+        expect(page.locator('#start')).to_have_text('開始：1-4')
+        expect(page.locator('#dist .pct')).to_have_text(['79.53%', '20.47%', '0.00%', '0.00%'])
+        assert not errors, errors
+
+        elapsed = page.evaluate("""() => {
+          const run = (hits, deck=8, deckCX=2, waiting=24, waitingCX=5, level=2, clock=6, clockCX=1) => {
+            const start = performance.now();
+            const result = WsRefresh.calculate({level, clock, deck, deckCX, waiting, waitingCX, clockCX, hits});
+            if (Math.abs(result.total - 1) > 1e-12) throw Error('mass');
+            return performance.now() - start;
+          };
+          return {
+            example: Array.from({length: 30}, () => run([2,2,2,1,3,1,3,1,3])),
+            stress: Array.from({length: 15}, () => run([10,10,10,10,10,10,10,10,10,10],
+                 11,4,12,3,0,3,1))
+          };
+        }""")
+        print(f'{browser_type} mobile viewport; OFF/ON, input, offline reload and recalculation: PASS')
+        for name, samples in elapsed.items():
+            print(f'{name}: median {statistics.median(samples):.2f} ms; max {max(samples):.2f} ms')
+        browser.close()
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as tmp:
+        cert, key = Path(tmp) / 'cert.pem', Path(tmp) / 'key.pem'
+        subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',str(key),
+                        '-out',str(cert),'-days','1','-subj','/CN=localhost'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        root = Path(__file__).resolve().parents[1]
+        server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root))
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(cert, key)
+        server.socket = tls.wrap_socket(server.socket, server_side=True)
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            run(f'https://localhost:{server.server_port}/')
+        finally:
+            server.shutdown()
+            server.server_close()
