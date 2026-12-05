@@ -174,6 +174,7 @@ main:has(#refresh:checked) #refresh-state {color:var(--accent);border-color:#756
 <p>キル率はLv.4到達と山札切れによる敗北の合計です。山札切れだけで敗北した分は、その時点のレベルの行に含みます。 <a href="https://ws-tcg.com/rules/general_rule/">総合ルール Ver.1.115（4.12、9.1〜9.4）</a></p>
 <p>入力は端末内に保存されます。計算に通信は不要です。</p></details>
 </main><script>
+const WS_MAX_HITS = 20;
 /* WS damage-only exact enumeration (rule 1.115 §§4.12, 9.1–9.4). */
 (function (root) {
   'use strict';
@@ -193,9 +194,9 @@ main:has(#refresh:checked) #refresh-state {color:var(--accent);border-color:#756
       throw new RangeError('山札・控え室・クロック・レベル置場の合計は50枚以内です。');
     if (deckCX + waitingCX + clockCX > 8)
       throw new RangeError('山札・控え室・クロックのCX合計は8枚以内です。');
-    if (!Array.isArray(hits) || !hits.length || hits.length > 10 ||
+    if (!Array.isArray(hits) || !hits.length || hits.length > WS_MAX_HITS ||
         hits.some(hit => !Number.isInteger(hit) || hit < 0 || hit > 10))
-      throw new RangeError('打点は0〜10、打点列は1〜10個で指定してください。');
+      throw new RangeError('打点は0〜10、打点列は1〜' + WS_MAX_HITS + '個で指定してください。');
   }
 
   function calculate(input) {
@@ -309,9 +310,9 @@ main:has(#refresh:checked) #refresh-state {color:var(--accent);border-color:#756
 })(globalThis);
 </script><script>
 'use strict';
-const defaults=()=>({n:26,c:8,lv:1,ck:4,count:2,hits:[2,2,2,0,0,0,0,0,0,0]});
+const defaults=()=>({n:26,c:8,lv:1,ck:4,count:2,hits:[2,2,2,...Array(WS_MAX_HITS-3).fill(0)]});
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(+v)?Math.trunc(+v):a));
-let s=defaults();try{const t=JSON.parse(localStorage.getItem('ws-calc-v1'));if(t){s.n=clamp(t.n,1,50);s.c=clamp(t.c,0,Math.min(8,s.n));s.lv=clamp(t.lv,0,3);s.ck=clamp(t.ck,0,6);s.count=clamp(t.count,1,10);if(Array.isArray(t.hits))s.hits=s.hits.map((v,i)=>clamp(t.hits[i]??v,0,10));}}catch{}
+let s=defaults();try{const t=JSON.parse(localStorage.getItem('ws-calc-v1'));if(t){s.n=clamp(t.n,1,50);s.c=clamp(t.c,0,Math.min(8,s.n));s.lv=clamp(t.lv,0,3);s.ck=clamp(t.ck,0,6);s.count=clamp(t.count,1,WS_MAX_HITS);if(Array.isArray(t.hits))s.hits=s.hits.map((v,i)=>clamp(t.hits[i]??v,0,10));}}catch{}
 function calculate(n,c,lv,ck,hits){let states=[{n,c,h:7*lv+ck,p:1}],unknown=0;for(const hit of hits){if(!hit)continue;const next=new Map();const add=(n,c,h,p)=>{if(!(p>0))return;const key=n+','+c+','+h;const t=next.get(key);if(t)t.p+=p;else next.set(key,{n,c,h,p});};for(const t of states){if(t.h>=28){add(0,0,28,t.p);continue;}let q=t.p;for(let i=0;i<hit;i++){const rem=t.n-i;if(rem<=1){unknown+=q;break;}const cancel=q*t.c/rem;add(rem-1,t.c-1,t.h,cancel);q*=Math.max(0,rem-t.c)/rem;if(q===0)break;if(i===hit-1){const h=Math.min(28,t.h+hit);add(h===28?0:rem-1,h===28?0:t.c,h,q);}}}states=[...next.values()];}const dist=[0,0,0,0,0];for(const t of states)dist[Math.min(4,Math.floor(t.h/7))]+=t.p;return {dist,unknown};}
 const $=id=>document.getElementById(id);
 const refreshDefaults=()=>({enabled:false,waiting:'0',waitingCX:'0',clockCX:'0'});
@@ -357,7 +358,7 @@ function renderRefresh(hits) {
   }
 }
 function options(el,min,max,fmt=String){el.replaceChildren(...Array.from({length:max-min+1},(_,i)=>{const o=document.createElement('option');o.value=i+min;o.textContent=fmt(i+min);return o;}));}
-options($('lv'),0,3,i=>'Lv.'+i);options($('ck'),0,6);options($('count'),1,10,i=>i+'回');
+options($('lv'),0,3,i=>'Lv.'+i);options($('ck'),0,6);options($('count'),1,WS_MAX_HITS,i=>i+'回');
 for(let i=0;i<6;i++){const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','クロック'+(i+1));b.onclick=()=>{s.ck=s.ck===i+1?i:i+1;render();};$('clock').append(b);}for(let i=1;i<=5;i++){const b=document.createElement('button');b.textContent=i;b.onclick=()=>{for(let j=0;j<s.count;j++)s.hits[j]=i;renderHits();render();};$('presets').append(b);}
 function renderHits(){$('hits').replaceChildren();for(let i=0;i<s.count;i++){const wrap=document.createElement('label');wrap.className='hit';const span=document.createElement('span');span.className='muted';span.textContent=(i+1)+'回目';const sel=document.createElement('select');sel.setAttribute('aria-label',(i+1)+'回目の打点');options(sel,0,10);sel.value=s.hits[i];sel.onchange=()=>{s.hits[i]=+sel.value;render();};wrap.append(span,sel);$('hits').append(wrap);}}
 function render(){$('lv').value=s.lv;$('ck').value=s.ck;$('count').value=s.count;$('n').value=s.n;$('c').max=Math.min(8,s.n);$('c').value=s.c;$('no').textContent=s.n;$('co').textContent=s.c;$('deck').textContent=s.c+'/'+s.n;$('density').textContent=(100*s.c/s.n).toFixed(1)+'%';$('start').textContent='開始：'+s.lv+'-'+s.ck;[...$('clock').children].forEach((b,i)=>{b.classList.toggle('on',i<s.ck);b.setAttribute('aria-pressed',String(i<s.ck));});const r=renderRefresh(s.hits.slice(0,s.count));try{localStorage.setItem('ws-calc-v1',JSON.stringify(s));localStorage.setItem('ws-calc-refresh-v2',JSON.stringify(refresh));}catch{}$('dist').replaceChildren();if(!r){$('unknown').hidden=true;return;}for(let i=s.lv;i<=4;i++){const p=r.dist[i];const row=document.createElement('div');row.className='result';const a=document.createElement('b');a.textContent='Lv.'+i;const b=document.createElement('span');b.className='muted';b.textContent=i===4?'敗北':i===s.lv?'維持':'+'+(i-s.lv);const track=document.createElement('div');track.className='track';const bar=document.createElement('div');bar.className='bar';bar.style.width=Math.max(0,Math.min(100,p*100))+'%';bar.style.background=i===4?'var(--red)':i===s.lv?'var(--green)':i===s.lv+1?'#c49a45':'#d97736';track.append(bar);const pct=document.createElement('span');pct.className='pct';pct.textContent=(p*100).toFixed(2)+'%';row.append(a,b,track,pct);$('dist').append(row);} $('unknown').hidden=!refresh.enabled&&r.unknown<1e-10;$('unknown').textContent=(refresh.enabled?'未計算率：':'リフ未計算：')+(r.unknown*100).toFixed(2)+'%'+(r.unknown>0?'（各確率は下限）':'');}

@@ -104,6 +104,30 @@ def run(url):
         page.locator('#reset').tap()
         expect(page.locator('#start')).to_have_text('開始：1-4')
         expect(page.locator('#dist .pct')).to_have_text(['79.53%', '20.47%', '0.00%', '0.00%'])
+        # Migrate an old ten-slot save without discarding its values.
+        page.evaluate("""localStorage.setItem('ws-calc-v1', JSON.stringify(
+          {n:26,c:0,lv:1,ck:1,count:10,hits:[1,2,3,4,5,1,2,3,4,5]}))""")
+        page.reload()
+        expect(page.locator('#count')).to_have_value('10')
+        expect(page.get_by_label('10回目の打点', exact=True)).to_have_value('5')
+        page.select_option('#count', '20')
+        last = page.get_by_label('20回目の打点', exact=True)
+        expect(last).to_have_value('0')
+        page.locator('#presets').get_by_role('button',name='1',exact=True).tap()
+        last.scroll_into_view_if_needed()
+        expect(last).to_have_value('1')
+        expect(page.locator('#dist .pct').last).to_have_text('100.00%')
+        last.select_option('0')
+        expect(page.locator('#dist .pct').last).to_have_text('0.00%')
+        page.check('#refresh')
+        expect(page.locator('#kill')).to_have_text('0.00%')
+        last.select_option('1')
+        expect(page.locator('#kill')).to_have_text('100.00%')
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.reload()
+        expect(page.locator('#count')).to_have_value('20')
+        expect(last).to_have_value('1')
+        expect(page.locator('#kill')).to_have_text('100.00%')
         assert not errors, errors
 
         elapsed = page.evaluate("""() => {

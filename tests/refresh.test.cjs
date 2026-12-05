@@ -83,9 +83,20 @@ test('input bounds: 50 cards including known level slots, and max 8 CX', () => {
   for (const invalid of [
     { deck: 46, level: 3 }, { waitingCX: 4 }, { clockCX: 1 },
     { waiting: -1 }, { waiting: 1.5 }, { waiting: NaN }, { deckCX: 2 },
-    { deck: 8, deckCX: 8, waitingCX: 1 }, { hits: [11] }, { hits: Array(11).fill(1) }
+    { deck: 8, deckCX: 8, waitingCX: 1 }, { hits: [11] }, { hits: Array(21).fill(1) }
   ]) assert.throws(() => calculate({ ...example, ...invalid }), RangeError);
   checked({ ...example, deck: 44 }); // 44+3+3=50
+});
+test('hit 20 changes the result in both modes', () => {
+  const hits = Array(20).fill(1);
+  const input = { ...example, level: 1, clock: 1, deck: 26, deckCX: 0,
+    waiting: 0, hits };
+  const first19 = checked({ ...input, hits: hits.slice(0, 19) });
+  assert.deepEqual(first19.finalClocks, { '3-6': 1 });
+  assert.equal(first19.kill, 0);
+  assert.equal(checked(input).kill, 1);
+  assert.equal(legacy(26, 0, 1, 1, hits.slice(0, 19)).dist[4], 0);
+  assert.equal(legacy(26, 0, 1, 1, hits).dist[4], 1);
 });
 test('legacy OFF: baseline probabilities, including the exhausted mass', () => {
   const legacyExamples = [
@@ -110,7 +121,7 @@ test('probability conserves mass across 1000 reproducible legal states', () => {
     const deckCX = rnd(1 + Math.min(8, deck));
     const waitingCX = rnd(1 + Math.min(8 - deckCX, waiting));
     const clockCX = rnd(1 + Math.min(8 - deckCX - waitingCX, clock));
-    const hits = Array.from({length: 1 + rnd(10)}, () => rnd(11));
+    const hits = Array.from({length: 1 + rnd(20)}, () => rnd(11));
     checked({level,clock,deck,deckCX,waiting,waitingCX,clockCX,hits});
   }
 });
