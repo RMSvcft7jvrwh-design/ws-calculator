@@ -65,9 +65,29 @@ def run(url):
         page.locator('#reset').tap()
 
         # Real tap uses the portrait card controls, not just select values.
-        page.select_option('#lv', '3')
+        lv_minus, lv_plus = page.locator('#lv-minus'), page.locator('#lv-plus')
+        ck_minus, ck_plus = page.locator('#ck-minus'), page.locator('#ck-plus')
+        lv_minus.tap()
+        expect(lv_minus).to_be_disabled()
+        for _ in range(3):
+            lv_plus.tap()
+        expect(lv_plus).to_be_disabled()
+        expect(page.locator('#lv')).to_have_text('Lv.3')
+        expect(page.locator('#ck')).to_have_text('4')
+        for _ in range(4):
+            ck_minus.tap()
+        expect(ck_minus).to_be_disabled()
+        expect(page.locator('#clock button.on')).to_have_count(0)
+        for _ in range(5):
+            ck_plus.tap()
+        expect(page.locator('#clock button.on')).to_have_count(5)
         page.locator('#clock button').nth(5).tap()
         expect(page.locator('#start')).to_have_text('開始：3-6')
+        expect(ck_plus).to_be_disabled()
+        expect(page.locator('#ck')).to_have_text('6')
+        for width in [390,320]:
+            page.set_viewport_size({'width':width,'height':844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.select_option('#count', '1')
         page.get_by_label('1回目の打点', exact=True).select_option('1')
         expect(page.locator('#dist .pct').last).to_have_text('69.23%')
@@ -105,7 +125,9 @@ def run(url):
         page.goto(url + '?offline=1')
         expect(page.locator('#refresh')).to_be_checked()
         expect(page.locator('#kill')).to_have_text('100.00%')
-        page.select_option('#ck', '5')
+        page.locator('#ck-minus').tap()
+        expect(page.locator('#ck')).to_have_text('5')
+        expect(page.locator('#clock button.on')).to_have_count(5)
         expect(page.locator('#kill')).to_have_text('0.00%')
         page.locator('#cx-minus').tap()
         expect(page.locator('#co')).to_have_text('0')
