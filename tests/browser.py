@@ -173,11 +173,17 @@ def run(url):
         expect(page.locator('#count')).to_have_value('3')
         expect(page.locator('#hits select')).to_have_count(3)
         expect(page.locator('#dist .pct')).to_have_text(['54.72%', '45.28%', '0.00%', '0.00%'])
-        # Verify all nine slots fit on the narrow iPhone-like view, and compare a known fixture.
+        # Verify nine slots form one locally scrolling row on iPhone, then compare a known fixture.
         page.select_option('#count','9')
         expect(page.locator('#hits select')).to_have_count(9)
-        assert page.locator('#hits select').evaluate_all('els => new Set(els.map(e => e.getBoundingClientRect().top)).size') == 3
-        assert page.locator('#hits').evaluate('(e) => e.scrollWidth === e.clientWidth')
+        assert page.locator('#hits select').evaluate_all('els => new Set(els.map(e => e.getBoundingClientRect().top)).size') == 1
+        assert page.locator('#hits').evaluate('(e) => e.scrollWidth > e.clientWidth')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        ninth = page.get_by_label('9回目の打点', exact=True)
+        ninth.scroll_into_view_if_needed()
+        assert page.locator('#hits').evaluate('(e) => e.scrollLeft > 0')
+        ninth.select_option('4')
+        expect(ninth).to_have_value('4')
         page.locator('#lv-plus').tap()
         page.locator('#lv-plus').tap()
         page.locator('#ck-plus').tap()

@@ -79,9 +79,9 @@ input[type=range] {flex:1;min-width:0;accent-color:var(--accent);height:26px;mar
 .stepper button:disabled {opacity:.42;cursor:default}
 .stepper output {text-align:center;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
 .range output {width:25px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-.hits-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.hit {min-width:0;display:grid;gap:3px;text-align:center}
-.hit select {width:100%;padding:4px}
+.hits-strip {display:flex;flex-wrap:nowrap;gap:7px;min-width:0;overflow-x:auto;padding:0 0 5px;scrollbar-width:thin}
+.hit {flex:0 0 50px;min-width:0;display:grid;gap:3px;text-align:center}
+.hit select {width:100%;min-height:44px;padding:4px}
 .presets button {flex:1;min-width:0;padding:3px;min-height:32px}
 .dist {display:grid;gap:8px}
 .result {display:grid;grid-template-columns:36px 29px 1fr 69px;gap:6px;align-items:center;font-variant-numeric:tabular-nums}
@@ -253,7 +253,7 @@ details a {color:var(--accent)}
 </div>
 <p id="refresh-error" role="status" hidden></p>
 <div class="row between line" id="hits-heading"><h2>ダメージ回数</h2><div class="row hits-actions"><select id="count" aria-label="ダメージ回数"></select><button type="button" id="hits-collapse" aria-controls="hits-settings" aria-expanded="true">閉じる ▴</button></div></div>
-<div id="hits-settings"><div id="hits" class="hits-grid"></div><div id="presets" class="row presets"><span class="muted">一括入力</span></div></div>
+<div id="hits-settings"><div id="hits" class="hits-strip"></div><div id="presets" class="row presets"><span class="muted">一括入力</span></div></div>
 <p id="hits-summary" class="muted" aria-label="現在の打点列" hidden></p>
 <div class="row between line"><h2>到達レベル分布</h2><span id="start" class="muted"></span></div><div id="refresh-result" hidden><div class="row between"><strong>キル率</strong><output id="kill"></output></div><p id="deck-out" class="muted" hidden></p></div><div id="dist" class="dist" aria-live="polite"></div><div id="unknown" class="unknown" hidden></div>
 <details id="legacy-rules"><summary>計算条件</summary><p>無作為な山札からカードを順番にめくる厳密確率計算。CXが出た時点でキャンセルし、それまでにめくったカードも山から除外します。通常のキャンセル可能なダメージのみ対応。7クロックでレベルアップ、Lv.4で敗北。山札が尽きる分岐はリフ未計算として分離し、結果を100%に再正規化しません。トリガーによる防御側の山札変化、特殊効果、回復は含みません。</p><p>入力は端末内に保存されます（保存可能なブラウザの場合）。通信や外部ライブラリは不要です。</p></details>
