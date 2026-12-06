@@ -147,10 +147,16 @@ details a {color:var(--accent)}
   box-shadow:0 0 15px hsl(var(--hue) 95% 59% / .47),inset 0 1px 0 #fffa;
 }
 .clock button:active {filter:brightness(.82)}
-.refresh-toggle {min-height:36px;cursor:pointer}
-.refresh-toggle input {width:20px;height:20px;accent-color:var(--accent)}
-#refresh-state {padding:3px 6px;border:1px solid var(--line);border-radius:5px;font-variant-numeric:tabular-nums}
-main:has(#refresh:checked) #refresh-state {color:var(--accent);border-color:#756399}
+.refresh-actions {flex-shrink:0}
+.refresh-toggle {position:relative;display:grid;place-items:center;width:64px;min-height:44px;cursor:pointer;touch-action:manipulation}
+.refresh-toggle input {position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.refresh-track {position:relative;display:flex;align-items:center;justify-content:flex-end;width:64px;height:32px;padding:0 7px;border:1px solid #4b4e63;border-radius:999px;background:#232636;color:var(--muted);font-size:11px;font-weight:800;pointer-events:none}
+.refresh-track::before {content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:#b0b5c9;transition:transform .15s ease}
+#refresh:checked + .refresh-track {justify-content:flex-start;border-color:var(--accent);background:var(--accent);color:#201636}
+#refresh:checked + .refresh-track::before {transform:translateX(32px);background:#fff}
+#refresh:focus-visible + .refresh-track {outline:2px solid var(--accent);outline-offset:2px}
+#refresh-collapse {min-height:44px;min-width:52px;padding:0 7px;color:var(--accent);font-size:13px;white-space:nowrap;touch-action:manipulation}
+@media(prefers-reduced-motion:reduce) {.refresh-track::before {transition:none}}
 #refresh-fields {display:grid;gap:8px}
 #refresh-fields[hidden] {display:none}
 #refresh-fields input {width:68px;min-height:36px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:16px}
@@ -177,13 +183,19 @@ main:has(#refresh:checked) #refresh-state {color:var(--accent);border-color:#756
 </div><div id="clock" class="clock"></div>
 <div class="row between line"><h2>山札</h2><div class="row"><span id="deck" class="number"></span><span id="density" class="muted"></span></div></div>
 <div class="row range"><label for="n">山</label><input id="n" type="range" min="1" max="50"><output id="no"></output></div><div class="row between"><span id="cx-label">CX</span><div class="stepper cx-stepper" role="group" aria-labelledby="cx-label"><button type="button" id="cx-minus" aria-label="山札のCXを1枚減らす">−</button><output id="co" aria-label="山札のCX枚数">0</output><button type="button" id="cx-plus" aria-label="山札のCXを1枚増やす">＋</button></div></div>
-<div class="row between line"><label class="row refresh-toggle"><input type="checkbox" id="refresh" aria-controls="refresh-fields"><strong>リフレッシュ考慮</strong></label><span id="refresh-state" class="muted" aria-hidden="true">OFF</span></div>
+<div class="row between line">
+  <label for="refresh" id="refresh-label"><strong>リフレッシュ考慮</strong></label>
+  <div class="row refresh-actions">
+    <button type="button" id="refresh-collapse" aria-controls="refresh-fields" aria-expanded="false" hidden>設定 ▾</button>
+    <label class="refresh-toggle"><input type="checkbox" role="switch" id="refresh" aria-labelledby="refresh-label"><span class="refresh-track" aria-hidden="true" id="refresh-state">OFF</span></label>
+  </div>
+</div>
 <div id="refresh-fields" hidden>
 <label class="row between" for="waiting">控え室の総枚数<input id="waiting" type="number" inputmode="numeric" min="0" max="50" step="1"></label>
 <label class="row between" for="waitingCX">控え室のCX枚数<input id="waitingCX" type="number" inputmode="numeric" min="0" max="8" step="1"></label>
 <label class="row between" for="clockCX">現在のクロック内のCX枚数<input id="clockCX" type="number" inputmode="numeric" min="0" max="6" step="1"></label>
-<p id="refresh-error" role="status" hidden></p>
 </div>
+<p id="refresh-error" role="status" hidden></p>
 <div class="row between line"><h2>ダメージ回数</h2><select id="count" aria-label="ダメージ回数"></select></div><div id="hits" class="scroll"></div><div id="presets" class="row presets"><span class="muted">一括入力</span></div>
 <div class="row between line"><h2>到達レベル分布</h2><span id="start" class="muted"></span></div><div id="refresh-result" hidden><div class="row between"><strong>キル率</strong><output id="kill"></output></div><p id="deck-out" class="muted" hidden></p></div><div id="dist" class="dist" aria-live="polite"></div><div id="unknown" class="unknown" hidden></div>
 <details id="legacy-rules"><summary>計算条件</summary><p>無作為な山札からカードを順番にめくる厳密確率計算。CXが出た時点でキャンセルし、それまでにめくったカードも山から除外します。通常のキャンセル可能なダメージのみ対応。7クロックでレベルアップ、Lv.4で敗北。山札が尽きる分岐はリフ未計算として分離し、結果を100%に再正規化しません。トリガーによる防御側の山札変化、特殊効果、回復は含みません。</p><p>入力は端末内に保存されます（保存可能なブラウザの場合）。通信や外部ライブラリは不要です。</p></details>
@@ -334,13 +346,14 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(+v)?Math.trunc(+v):a)
 let s=defaults();try{const t=JSON.parse(localStorage.getItem('ws-calc-v1'));if(t){s.n=clamp(t.n,1,50);s.c=clamp(t.c,0,Math.min(8,s.n));s.lv=clamp(t.lv,0,3);s.ck=clamp(t.ck,0,6);s.count=clamp(t.count,1,WS_MAX_HITS);if(Array.isArray(t.hits))s.hits=s.hits.map((v,i)=>clamp(t.hits[i]??v,0,10));}}catch{}
 function calculate(n,c,lv,ck,hits){let states=[{n,c,h:7*lv+ck,p:1}],unknown=0;for(const hit of hits){if(!hit)continue;const next=new Map();const add=(n,c,h,p)=>{if(!(p>0))return;const key=n+','+c+','+h;const t=next.get(key);if(t)t.p+=p;else next.set(key,{n,c,h,p});};for(const t of states){if(t.h>=28){add(0,0,28,t.p);continue;}let q=t.p;for(let i=0;i<hit;i++){const rem=t.n-i;if(rem<=1){unknown+=q;break;}const cancel=q*t.c/rem;add(rem-1,t.c-1,t.h,cancel);q*=Math.max(0,rem-t.c)/rem;if(q===0)break;if(i===hit-1){const h=Math.min(28,t.h+hit);add(h===28?0:rem-1,h===28?0:t.c,h,q);}}}states=[...next.values()];}const dist=[0,0,0,0,0];for(const t of states)dist[Math.min(4,Math.floor(t.h/7))]+=t.p;return {dist,unknown};}
 const $=id=>document.getElementById(id);
-const refreshDefaults=()=>({enabled:false,waiting:'0',waitingCX:'0',clockCX:'0'});
+const refreshDefaults=()=>({enabled:false,expanded:true,waiting:'0',waitingCX:'0',clockCX:'0'});
 const refreshKeys=['waiting','waitingCX','clockCX'];
 let refresh=refreshDefaults();
 try {
   const saved=JSON.parse(localStorage.getItem('ws-calc-refresh-v2'));
   if (saved) {
     refresh.enabled=saved.enabled===true;
+    refresh.expanded=saved.expanded!==false;
     for (const key of refreshKeys) if (typeof saved[key]==='string') refresh[key]=saved[key];
   }
 } catch {}
@@ -350,7 +363,11 @@ function loadRefreshFields() {
 }
 function renderRefresh(hits) {
   const enabled=refresh.enabled;
-  $('refresh-fields').hidden=!enabled;
+  const expanded=enabled&&refresh.expanded;
+  $('refresh-fields').hidden=!expanded;
+  $('refresh-collapse').hidden=!enabled;
+  $('refresh-collapse').setAttribute('aria-expanded',String(expanded));
+  $('refresh-collapse').textContent=expanded?'閉じる ▴':'設定 ▾';
   $('refresh-state').textContent=enabled?'ON':'OFF';
   $('refresh-rules').hidden=!enabled;
   $('legacy-rules').hidden=enabled;
@@ -383,7 +400,13 @@ function renderHits(){$('hits').replaceChildren();for(let i=0;i<s.count;i++){con
 function render(){$('lv').textContent='Lv.'+s.lv;$('ck').textContent=s.ck;$('lv-minus').disabled=s.lv===0;$('lv-plus').disabled=s.lv===3;$('ck-minus').disabled=s.ck===0;$('ck-plus').disabled=s.ck===6;$('count').value=s.count;$('n').value=s.n;$('cx-minus').disabled=s.c===0;$('cx-plus').disabled=s.c>=Math.min(8,s.n);$('no').textContent=s.n;$('co').textContent=s.c;$('deck').textContent=s.c+'/'+s.n;$('density').textContent=(100*s.c/s.n).toFixed(1)+'%';$('start').textContent='開始：'+s.lv+'-'+s.ck;[...$('clock').children].forEach((b,i)=>{b.classList.toggle('on',i<s.ck);b.setAttribute('aria-pressed',String(i<s.ck));});const r=renderRefresh(s.hits.slice(0,s.count));try{localStorage.setItem('ws-calc-v1',JSON.stringify(s));localStorage.setItem('ws-calc-refresh-v2',JSON.stringify(refresh));}catch{}$('dist').replaceChildren();if(!r){$('unknown').hidden=true;return;}for(let i=s.lv;i<=4;i++){const p=r.dist[i];const row=document.createElement('div');row.className='result';const a=document.createElement('b');a.textContent='Lv.'+i;const b=document.createElement('span');b.className='muted';b.textContent=i===4?'敗北':i===s.lv?'維持':'+'+(i-s.lv);const track=document.createElement('div');track.className='track';const bar=document.createElement('div');bar.className='bar';bar.style.width=Math.max(0,Math.min(100,p*100))+'%';bar.style.background=i===4?'var(--red)':i===s.lv?'var(--green)':i===s.lv+1?'#c49a45':'#d97736';track.append(bar);const pct=document.createElement('span');pct.className='pct';pct.textContent=(p*100).toFixed(2)+'%';row.append(a,b,track,pct);$('dist').append(row);} $('unknown').hidden=!refresh.enabled&&r.unknown<1e-10;$('unknown').textContent=(refresh.enabled?'未計算率：':'リフ未計算：')+(r.unknown*100).toFixed(2)+'%'+(r.unknown>0?'（各確率は下限）':'');}
 function bindStepper(id,key,max){for(const [suffix,delta] of [['minus',-1],['plus',1]]){ $(id+'-'+suffix).onclick=()=>{const next=clamp(s[key]+delta,0,max);if(next!==s[key]){s[key]=next;render();}}; }}
 bindStepper('lv','lv',3);bindStepper('ck','ck',6);$('n').oninput=e=>{s.n=+e.target.value;s.c=Math.min(s.c,s.n);render();};function stepCX(delta){const next=clamp(s.c+delta,0,Math.min(8,s.n));if(next!==s.c){s.c=next;render();}}$('cx-minus').onclick=()=>stepCX(-1);$('cx-plus').onclick=()=>stepCX(1);$('count').onchange=e=>{s.count=+e.target.value;renderHits();render();};$('reset').onclick=()=>{s=defaults();refresh=refreshDefaults();loadRefreshFields();renderHits();render();};
-$('refresh').onchange=e=>{refresh.enabled=e.target.checked;render();};
+$('refresh').onchange=e=>{refresh.enabled=e.target.checked;if(refresh.enabled)refresh.expanded=true;render();};
+$('refresh-collapse').onclick=()=>{
+  if(!refresh.enabled)return;
+  if(refresh.expanded&&$('refresh-fields').contains(document.activeElement))document.activeElement.blur();
+  refresh.expanded=!refresh.expanded;
+  render();
+};
 for(const key of refreshKeys) $(key).oninput=e=>{refresh[key]=e.target.value;render();};
 loadRefreshFields();renderHits();render();
 if(location.protocol==='https:'&&'serviceWorker'in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
