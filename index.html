@@ -187,6 +187,27 @@ details a {color:var(--accent)}
 .magic table {border-collapse:collapse;width:100%;margin-top:6px;font-size:12px}
 .magic th,.magic td {border-top:1px solid var(--line);padding:4px;text-align:right}
 .magic th:first-child {text-align:left}
+
+#hits-settings,#deck-settings {display:grid;gap:10px}
+#hits-settings[hidden],#deck-settings[hidden] {display:none}
+#hits-collapse,#deck-collapse {min-height:44px;padding:0 7px;font-size:13px;white-space:nowrap;color:var(--accent);touch-action:manipulation}
+#hits-summary {min-width:0;line-height:1.3;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-variant-numeric:tabular-nums}
+.hits-actions,.deck-actions {flex-shrink:0}
+@media(max-width:480px) {
+  /* Keep all core controls touch-sized. Only trim whitespace in the closed view. */
+  main:has(#hits-settings[hidden]):not(:has(#magic[open],#refresh-fields:not([hidden]),#legacy-rules[open],#refresh-rules[open])) {
+    gap:6px;
+    padding-block:9px;
+  }
+  main:has(#hits-settings[hidden]):not(:has(#magic[open],#refresh-fields:not([hidden]),#legacy-rules[open],#refresh-rules[open])) .line {padding-top:6px}
+  main:has(#hits-settings[hidden]):not(:has(#magic[open],#refresh-fields:not([hidden]),#legacy-rules[open],#refresh-rules[open])) .dist {gap:5px}
+}
+@media(max-width:480px) and (max-height:760px) {
+  main:has(#deck-settings[hidden]):has(#hits-settings[hidden]):not(:has(#magic[open],#refresh-fields:not([hidden]),#legacy-rules[open],#refresh-rules[open])) {
+    gap:4px;
+    padding-block:7px;
+  }
+}
 </style></head><body><main>
 <header class="row between"><h1>WS 山札計算機</h1><button id="reset" aria-label="初期値に戻す">↻</button></header>
 <div class="board-steppers">
@@ -199,8 +220,10 @@ details a {color:var(--accent)}
     <div class="stepper board-stepper"><button type="button" id="ck-minus" aria-label="クロックを1枚減らす">−</button><output id="ck" aria-label="クロック枚数">4</output><button type="button" id="ck-plus" aria-label="クロックを1枚増やす">＋</button></div>
   </div>
 </div><div id="clock" class="clock"></div>
-<div class="row between line"><h2>山札</h2><div class="row"><span id="deck" class="number"></span><span id="density" class="muted"></span></div></div>
+<div class="row between line"><h2>山札</h2><div class="row deck-actions"><span id="deck" class="number"></span><span id="density" class="muted"></span><button type="button" id="deck-collapse" aria-controls="deck-settings" aria-expanded="true">閉じる ▴</button></div></div>
+<div id="deck-settings">
 <div class="row range"><label for="n">山</label><input id="n" type="range" min="1" max="50"><output id="no"></output></div><div class="row between"><span id="cx-label">CX</span><div class="stepper cx-stepper" role="group" aria-labelledby="cx-label"><button type="button" id="cx-minus" aria-label="山札のCXを1枚減らす">−</button><output id="co" aria-label="山札のCX枚数">0</output><button type="button" id="cx-plus" aria-label="山札のCXを1枚増やす">＋</button></div></div>
+</div>
 <details id="magic" class="magic">
 <summary>魔石ガチャ</summary>
 <div class="magic-panel">
@@ -229,7 +252,9 @@ details a {color:var(--accent)}
 <label class="row between" for="clockCX">現在のクロック内のCX枚数<input id="clockCX" type="number" inputmode="numeric" min="0" max="6" step="1"></label>
 </div>
 <p id="refresh-error" role="status" hidden></p>
-<div class="row between line"><h2>ダメージ回数</h2><select id="count" aria-label="ダメージ回数"></select></div><div id="hits" class="hits-grid"></div><div id="presets" class="row presets"><span class="muted">一括入力</span></div>
+<div class="row between line" id="hits-heading"><h2>ダメージ回数</h2><div class="row hits-actions"><select id="count" aria-label="ダメージ回数"></select><button type="button" id="hits-collapse" aria-controls="hits-settings" aria-expanded="true">閉じる ▴</button></div></div>
+<div id="hits-settings"><div id="hits" class="hits-grid"></div><div id="presets" class="row presets"><span class="muted">一括入力</span></div></div>
+<p id="hits-summary" class="muted" aria-label="現在の打点列" hidden></p>
 <div class="row between line"><h2>到達レベル分布</h2><span id="start" class="muted"></span></div><div id="refresh-result" hidden><div class="row between"><strong>キル率</strong><output id="kill"></output></div><p id="deck-out" class="muted" hidden></p></div><div id="dist" class="dist" aria-live="polite"></div><div id="unknown" class="unknown" hidden></div>
 <details id="legacy-rules"><summary>計算条件</summary><p>無作為な山札からカードを順番にめくる厳密確率計算。CXが出た時点でキャンセルし、それまでにめくったカードも山から除外します。通常のキャンセル可能なダメージのみ対応。7クロックでレベルアップ、Lv.4で敗北。山札が尽きる分岐はリフ未計算として分離し、結果を100%に再正規化しません。トリガーによる防御側の山札変化、特殊効果、回復は含みません。</p><p>入力は端末内に保存されます（保存可能なブラウザの場合）。通信や外部ライブラリは不要です。</p></details>
 <details id="refresh-rules" hidden><summary>計算条件</summary>
@@ -374,9 +399,9 @@ const WS_MAX_HITS = 20;
 })(globalThis);
 </script><script>
 'use strict';
-const defaults=()=>({n:26,c:8,lv:1,ck:4,count:3,hits:[2,2,2,...Array(WS_MAX_HITS-3).fill(0)]});
+const defaults=()=>({n:26,c:8,lv:1,ck:4,count:3,hitsExpanded:true,deckExpanded:true,hits:[2,2,2,...Array(WS_MAX_HITS-3).fill(0)]});
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(+v)?Math.trunc(+v):a));
-let s=defaults();try{const t=JSON.parse(localStorage.getItem('ws-calc-v1'));if(t){s.n=clamp(t.n,1,50);s.c=clamp(t.c,0,Math.min(8,s.n));s.lv=clamp(t.lv,0,3);s.ck=clamp(t.ck,0,6);s.count=clamp(t.count,1,WS_MAX_HITS);if(Array.isArray(t.hits))s.hits=s.hits.map((v,i)=>clamp(t.hits[i]??v,0,10));}}catch{}
+let s=defaults();try{const t=JSON.parse(localStorage.getItem('ws-calc-v1'));if(t){s.n=clamp(t.n,1,50);s.c=clamp(t.c,0,Math.min(8,s.n));s.lv=clamp(t.lv,0,3);s.ck=clamp(t.ck,0,6);s.count=clamp(t.count,1,WS_MAX_HITS);s.hitsExpanded=t.hitsExpanded!==false;s.deckExpanded=t.deckExpanded!==false;if(Array.isArray(t.hits))s.hits=s.hits.map((v,i)=>clamp(t.hits[i]??v,0,10));}}catch{}
 function calculate(n,c,lv,ck,hits){let states=[{n,c,h:7*lv+ck,p:1}],unknown=0;for(const hit of hits){if(!hit)continue;const next=new Map();const add=(n,c,h,p)=>{if(!(p>0))return;const key=n+','+c+','+h;const t=next.get(key);if(t)t.p+=p;else next.set(key,{n,c,h,p});};for(const t of states){if(t.h>=28){add(0,0,28,t.p);continue;}let q=t.p;for(let i=0;i<hit;i++){const rem=t.n-i;if(rem<=1){unknown+=q;break;}const cancel=q*t.c/rem;add(rem-1,t.c-1,t.h,cancel);q*=Math.max(0,rem-t.c)/rem;if(q===0)break;if(i===hit-1){const h=Math.min(28,t.h+hit);add(h===28?0:rem-1,h===28?0:t.c,h,q);}}}states=[...next.values()];}const dist=[0,0,0,0,0];for(const t of states)dist[Math.min(4,Math.floor(t.h/7))]+=t.p;return {dist,unknown};}
 const $=id=>document.getElementById(id);
 const WsMagic = (() => {
@@ -550,9 +575,23 @@ function options(el,min,max,fmt=String){el.replaceChildren(...Array.from({length
 options($('count'),1,WS_MAX_HITS,i=>i+'回');
 for(let i=0;i<6;i++){const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','クロック'+(i+1));b.onclick=()=>{s.ck=s.ck===i+1?i:i+1;render();};$('clock').append(b);}for(let i=1;i<=5;i++){const b=document.createElement('button');b.textContent=i;b.onclick=()=>{for(let j=0;j<s.count;j++)s.hits[j]=i;renderHits();render();};$('presets').append(b);}
 function renderHits(){$('hits').replaceChildren();for(let i=0;i<s.count;i++){const wrap=document.createElement('label');wrap.className='hit';const span=document.createElement('span');span.className='muted';span.textContent=(i+1)+'回目';const sel=document.createElement('select');sel.setAttribute('aria-label',(i+1)+'回目の打点');options(sel,0,10);sel.value=s.hits[i];sel.onchange=()=>{s.hits[i]=+sel.value;render();};wrap.append(span,sel);$('hits').append(wrap);}}
-function render(){renderMagic();$('lv').textContent='Lv.'+s.lv;$('ck').textContent=s.ck;$('lv-minus').disabled=s.lv===0;$('lv-plus').disabled=s.lv===3;$('ck-minus').disabled=s.ck===0;$('ck-plus').disabled=s.ck===6;$('count').value=s.count;$('n').value=s.n;$('cx-minus').disabled=s.c===0;$('cx-plus').disabled=s.c>=Math.min(8,s.n);$('no').textContent=s.n;$('co').textContent=s.c;$('deck').textContent=s.c+'/'+s.n;$('density').textContent=(100*s.c/s.n).toFixed(1)+'%';$('start').textContent='開始：'+s.lv+'-'+s.ck;[...$('clock').children].forEach((b,i)=>{b.classList.toggle('on',i<s.ck);b.setAttribute('aria-pressed',String(i<s.ck));});const r=renderRefresh(s.hits.slice(0,s.count));try{localStorage.setItem('ws-calc-v1',JSON.stringify(s));localStorage.setItem('ws-calc-refresh-v2',JSON.stringify(refresh));}catch{}$('dist').replaceChildren();if(!r){$('unknown').hidden=true;return;}for(let i=s.lv;i<=4;i++){const p=r.dist[i];const row=document.createElement('div');row.className='result';const a=document.createElement('b');a.textContent='Lv.'+i;const b=document.createElement('span');b.className='muted';b.textContent=i===4?'敗北':i===s.lv?'維持':'+'+(i-s.lv);const track=document.createElement('div');track.className='track';const bar=document.createElement('div');bar.className='bar';bar.style.width=Math.max(0,Math.min(100,p*100))+'%';bar.style.background=i===4?'var(--red)':i===s.lv?'var(--green)':i===s.lv+1?'#c49a45':'#d97736';track.append(bar);const pct=document.createElement('span');pct.className='pct';pct.textContent=(p*100).toFixed(2)+'%';row.append(a,b,track,pct);$('dist').append(row);} $('unknown').hidden=!refresh.enabled&&r.unknown<1e-10;$('unknown').textContent=(refresh.enabled?'未計算率：':'リフ未計算：')+(r.unknown*100).toFixed(2)+'%'+(r.unknown>0?'（各確率は下限）':'');}
+function renderHitPanel(){
+  $('deck-settings').hidden=!s.deckExpanded;
+  $('deck-collapse').setAttribute('aria-expanded',String(s.deckExpanded));
+  $('deck-collapse').textContent=s.deckExpanded?'閉じる ▴':'山札を編集 ▾';
+  $('hits-settings').hidden=!s.hitsExpanded;
+  $('hits-collapse').setAttribute('aria-expanded',String(s.hitsExpanded));
+  $('hits-collapse').textContent=s.hitsExpanded?'閉じる ▴':'打点を編集 ▾';
+  $('hits-summary').hidden=s.hitsExpanded;
+  const summary='打点：'+s.hits.slice(0,s.count).join('・');
+  $('hits-summary').textContent=summary;
+  $('hits-summary').title=summary;
+}
+function render(){renderHitPanel();renderMagic();$('lv').textContent='Lv.'+s.lv;$('ck').textContent=s.ck;$('lv-minus').disabled=s.lv===0;$('lv-plus').disabled=s.lv===3;$('ck-minus').disabled=s.ck===0;$('ck-plus').disabled=s.ck===6;$('count').value=s.count;$('n').value=s.n;$('cx-minus').disabled=s.c===0;$('cx-plus').disabled=s.c>=Math.min(8,s.n);$('no').textContent=s.n;$('co').textContent=s.c;$('deck').textContent=s.c+'/'+s.n;$('density').textContent=(100*s.c/s.n).toFixed(1)+'%';$('start').textContent='開始：'+s.lv+'-'+s.ck;[...$('clock').children].forEach((b,i)=>{b.classList.toggle('on',i<s.ck);b.setAttribute('aria-pressed',String(i<s.ck));});const r=renderRefresh(s.hits.slice(0,s.count));try{localStorage.setItem('ws-calc-v1',JSON.stringify(s));localStorage.setItem('ws-calc-refresh-v2',JSON.stringify(refresh));}catch{}$('dist').replaceChildren();if(!r){$('unknown').hidden=true;return;}for(let i=s.lv;i<=4;i++){const p=r.dist[i];const row=document.createElement('div');row.className='result';const a=document.createElement('b');a.textContent='Lv.'+i;const b=document.createElement('span');b.className='muted';b.textContent=i===4?'敗北':i===s.lv?'維持':'+'+(i-s.lv);const track=document.createElement('div');track.className='track';const bar=document.createElement('div');bar.className='bar';bar.style.width=Math.max(0,Math.min(100,p*100))+'%';bar.style.background=i===4?'var(--red)':i===s.lv?'var(--green)':i===s.lv+1?'#c49a45':'#d97736';track.append(bar);const pct=document.createElement('span');pct.className='pct';pct.textContent=(p*100).toFixed(2)+'%';row.append(a,b,track,pct);$('dist').append(row);} $('unknown').hidden=!refresh.enabled&&r.unknown<1e-10;$('unknown').textContent=(refresh.enabled?'未計算率：':'リフ未計算：')+(r.unknown*100).toFixed(2)+'%'+(r.unknown>0?'（各確率は下限）':'');}
 function bindStepper(id,key,max){for(const [suffix,delta] of [['minus',-1],['plus',1]]){ $(id+'-'+suffix).onclick=()=>{const next=clamp(s[key]+delta,0,max);if(next!==s[key]){s[key]=next;render();}}; }}
-bindStepper('lv','lv',3);bindStepper('ck','ck',6);$('n').oninput=e=>{s.n=+e.target.value;s.c=Math.min(s.c,s.n);render();};function stepCX(delta){const next=clamp(s.c+delta,0,Math.min(8,s.n));if(next!==s.c){s.c=next;render();}}$('cx-minus').onclick=()=>stepCX(-1);$('cx-plus').onclick=()=>stepCX(1);$('count').onchange=e=>{s.count=+e.target.value;renderHits();render();};$('reset').onclick=()=>{s=defaults();refresh=refreshDefaults();magic=magicDefaults();$('magic-stock-cx').value=magic.cx;$('magic').open=false;resetMagicResults();loadRefreshFields();renderHits();render();};
+bindStepper('lv','lv',3);bindStepper('ck','ck',6);$('n').oninput=e=>{s.n=+e.target.value;s.c=Math.min(s.c,s.n);render();};function stepCX(delta){const next=clamp(s.c+delta,0,Math.min(8,s.n));if(next!==s.c){s.c=next;render();}}$('cx-minus').onclick=()=>stepCX(-1);$('cx-plus').onclick=()=>stepCX(1);$('count').onchange=e=>{s.count=+e.target.value;s.hitsExpanded=true;renderHits();render();};
+$('hits-collapse').onclick=()=>{s.hitsExpanded=!s.hitsExpanded;render();};
+$('deck-collapse').onclick=()=>{s.deckExpanded=!s.deckExpanded;render();};$('reset').onclick=()=>{s=defaults();refresh=refreshDefaults();magic=magicDefaults();$('magic-stock-cx').value=magic.cx;$('magic').open=false;resetMagicResults();loadRefreshFields();renderHits();render();};
 $('refresh').onchange=e=>{refresh.enabled=e.target.checked;if(refresh.enabled)refresh.expanded=true;render();};
 $('refresh-collapse').onclick=()=>{
   if(!refresh.enabled)return;

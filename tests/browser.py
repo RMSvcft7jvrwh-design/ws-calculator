@@ -204,6 +204,38 @@ def run(url):
         expect(page.locator('#magic-comparison')).to_be_hidden()
         page.get_by_text('魔石ガチャ',exact=True).tap()
 
+        # Close all settings, preserving a full nine-hit sequence, deck, and active refresh result.
+        page.locator('#reset').tap()
+        page.select_option('#count','9')
+        page.locator('#presets').get_by_role('button', name='2', exact=True).tap()
+        page.locator('#lv-minus').tap()
+        page.check('#refresh')
+        page.fill('#waiting','10')
+        before = page.locator('#kill').inner_text()
+        page.locator('#refresh-collapse').tap()
+        page.locator('#hits-collapse').tap()
+        page.locator('#deck-collapse').tap()
+        expect(page.locator('#deck-settings')).to_be_hidden()
+        expect(page.locator('#deck')).to_have_text('8/26')
+        expect(page.locator('#hits-settings')).to_be_hidden()
+        expect(page.locator('#hits-summary')).to_have_text('打点：2・2・2・2・2・2・2・2・2')
+        expect(page.locator('#kill')).to_have_text(before)
+        expect(page.locator('#dist .result')).to_have_count(5)
+        for height in [844, 700]:
+            page.set_viewport_size({'width':390,'height':height})
+            sizes = page.evaluate("() => [innerWidth,innerHeight,document.documentElement.scrollWidth,document.documentElement.scrollHeight,Math.ceil(document.querySelector('main').getBoundingClientRect().bottom)]")
+            print('Closed phone layout:', sizes)
+            assert sizes[2] <= sizes[0] and sizes[3] <= sizes[1] and sizes[4] <= sizes[1], sizes
+        page.reload()
+        expect(page.locator('#deck-settings')).to_be_hidden()
+        expect(page.locator('#hits-settings')).to_be_hidden()
+        expect(page.locator('#refresh-fields')).to_be_hidden()
+        expect(page.locator('#kill')).to_have_text(before)
+        page.locator('#hits-collapse').tap()
+        expect(page.locator('#hits select')).to_have_count(9)
+        expect(page.get_by_label('9回目の打点',exact=True)).to_have_value('2')
+        page.uncheck('#refresh')
+
         # Migrate an old ten-slot save without discarding its values.
         page.evaluate("""localStorage.setItem('ws-calc-v1', JSON.stringify(
           {n:26,c:0,lv:1,ck:1,count:10,hits:[1,2,3,4,5,1,2,3,4,5]}))""")
