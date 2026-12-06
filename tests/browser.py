@@ -54,6 +54,16 @@ def run(url):
         expect(page.locator('#refresh-fields')).to_be_hidden()
         expect(page.locator('#refresh-result')).to_be_hidden()
 
+        dec, inc = page.locator('#cx-minus'), page.locator('#cx-plus')
+        expect(inc).to_be_disabled()
+        for _ in range(8):
+            dec.tap()
+        expect(dec).to_be_disabled()
+        expect(page.locator('#co')).to_have_text('0')
+        inc.tap()
+        expect(page.locator('#deck')).to_have_text('1/26')
+        page.locator('#reset').tap()
+
         # Real tap uses the portrait card controls, not just select values.
         page.select_option('#lv', '3')
         page.locator('#clock button').nth(5).tap()
@@ -70,7 +80,8 @@ def run(url):
         page.fill('#waiting', '8')
         page.fill('#waitingCX', '0')
         page.locator('#n').evaluate("(el) => { el.value = '1'; el.dispatchEvent(new Event('input')); }")
-        page.locator('#c').evaluate("(el) => { el.value = '1'; el.dispatchEvent(new Event('input')); }")
+        expect(page.locator('#co')).to_have_text('1')
+        expect(page.locator('#cx-plus')).to_be_disabled()
         expect(page.locator('#kill')).to_have_text('100.00%')
         expect(page.locator('#unknown')).to_have_text('未計算率：0.00%')
         page.uncheck('#refresh')
@@ -95,6 +106,11 @@ def run(url):
         expect(page.locator('#refresh')).to_be_checked()
         expect(page.locator('#kill')).to_have_text('100.00%')
         page.select_option('#ck', '5')
+        expect(page.locator('#kill')).to_have_text('0.00%')
+        page.locator('#cx-minus').tap()
+        expect(page.locator('#co')).to_have_text('0')
+        expect(page.locator('#kill')).to_have_text('100.00%')
+        page.locator('#cx-plus').tap()
         expect(page.locator('#kill')).to_have_text('0.00%')
         page.uncheck('#refresh')
         expect(page.locator('#refresh-fields')).to_be_hidden()
