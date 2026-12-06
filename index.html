@@ -208,6 +208,37 @@ details a {color:var(--accent)}
     padding-block:7px;
   }
 }
+
+/* Full-screen research view; the calculator stays mounted underneath. */
+body:has(#magic-analysis[open]) {overflow:hidden}
+#magic-analysis {position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;overflow-y:auto;overscroll-behavior:contain;background:#101018;color:var(--text)}
+#magic-analysis::backdrop {background:#100d19}
+.analysis-shell {max-width:640px;margin:auto;padding:0 max(13px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(13px,env(safe-area-inset-left));display:grid;gap:12px}
+.analysis-header {position:sticky;top:0;z-index:1;padding:max(10px,env(safe-area-inset-top)) 0 9px;background:#101018;border-bottom:1px solid var(--line)}
+.analysis-header p {letter-spacing:.13em;color:var(--accent);margin-bottom:3px}
+.analysis-header h2 {font-size:22px}
+.analysis-header button {min-height:44px;flex:none}
+.analysis-card {min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.analysis-card h3 {font-size:15px;margin:0 0 7px}
+.analysis-card p + p {margin-top:5px}
+.analysis-field {min-width:0}
+.analysis-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.analysis-fields input[type=number] {display:block;width:100%;min-width:0;min-height:44px;margin-top:4px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font-size:16px}
+.analysis-fields[hidden],.analysis-card[hidden],.analysis-summary[hidden] {display:none}
+.analysis-summary {display:grid;gap:12px}
+.analysis-kpi {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.analysis-kpi div {min-width:0;padding:8px 5px;border-radius:8px;background:var(--surface)}
+.analysis-kpi output {display:block;margin-top:3px;font-weight:800;font-size:clamp(15px,4.1vw,22px);font-variant-numeric:tabular-nums;color:var(--accent)}
+#analysis-context {overflow-wrap:anywhere}
+.analysis-table {width:100%;margin-top:7px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.analysis-table th,.analysis-table td {border-bottom:1px solid var(--line);padding:5px 3px;text-align:right;overflow-wrap:anywhere}
+.analysis-table th:first-child {text-align:left}
+.analysis-table thead th {color:var(--muted)}
+.analysis-table tr[data-current] {background:#a78bfc20}
+.analysis-table td[data-bar] {min-width:47px}
+.analysis-table .track {height:5px;margin:3px 1px;background:#262437}
+.analysis-table .bar {background:var(--accent)}
+
 </style></head><body><main>
 <header class="row between"><h1>WS 山札計算機</h1><button id="reset" aria-label="初期値に戻す">↻</button></header>
 <div class="board-steppers">
@@ -229,14 +260,9 @@ details a {color:var(--accent)}
 <div class="magic-panel">
   <div class="row between"><span id="magic-stock-label">相手ストック</span><div class="stepper cx-stepper" role="group" aria-labelledby="magic-stock-label"><button type="button" id="magic-stock-minus" aria-label="相手ストックを1枚減らす">−</button><output id="magic-stock" aria-label="相手ストック枚数">0</output><button type="button" id="magic-stock-plus" aria-label="相手ストックを1枚増やす">＋</button></div></div>
   <details class="magic-params"><summary>元ストック内CX <span id="magic-stock-cx-note">0枚と仮定</span></summary><label class="row between" for="magic-stock-cx">元ストック内CX枚数<input id="magic-stock-cx" type="number" inputmode="numeric" min="0" max="8" step="1"></label></details>
-  <div class="magic-buttons"><button type="button" id="magic-roll">1回回す</button><button type="button" id="magic-compare">魔石込みで比較</button></div>
+  <div class="magic-buttons"><button type="button" id="magic-roll">1回回す</button><button type="button" id="magic-compare" aria-haspopup="dialog" aria-controls="magic-analysis">魔石込みで比較</button></div>
   <p id="magic-error" class="unknown" role="status" hidden></p>
   <div id="magic-draw" class="magic-result" aria-live="polite" hidden><p id="magic-draw-absorb"></p><p id="magic-draw-deck"></p><p id="magic-draw-kill"></p></div>
-  <div id="magic-comparison" class="magic-result" aria-live="polite" hidden>
-    <p id="magic-kill-comparison"></p><p id="magic-kill-gap"></p>
-    <p id="magic-compare-note" class="muted" hidden>未計算分は含めずに比較しています。</p>
-    <table aria-label="魔石なしとありの到達レベル分布"><thead><tr><th scope="col">到達レベル</th><th scope="col">魔石なし</th><th scope="col">魔石あり</th></tr></thead><tbody id="magic-dist"></tbody></table>
-  </div>
 </div>
 </details>
 <div class="row between line">
@@ -262,7 +288,46 @@ details a {color:var(--accent)}
 <p>リフレッシュ時は解決領域を混ぜません。リフダメはキャンセルされません。レベルアップはクロックの下7枚から非CXを優先して選びます。同じプレイヤーにレベルアップとリフレッシュが同時に発生したら、レベルアップを先に行う想定です。</p>
 <p>キル率はLv.4到達と山札切れによる敗北の合計です。山札切れだけで敗北した分は、その時点のレベルの行に含みます。 <a href="https://ws-tcg.com/rules/general_rule/">総合ルール Ver.1.115（4.12、9.1〜9.4）</a></p>
 <p>入力は端末内に保存されます。計算に通信は不要です。</p></details>
-</main><script>
+</main>
+<dialog id="magic-analysis" aria-labelledby="analysis-title">
+<div class="analysis-shell">
+  <header class="row between analysis-header"><div><p class="muted">WS 山札計算機 / 研究用</p><h2 id="analysis-title">魔石分析</h2></div><button type="button" id="analysis-close" autofocus>閉じる</button></header>
+  <section class="analysis-card" aria-labelledby="analysis-conditions">
+    <h3 id="analysis-conditions">分析条件</h3>
+    <p id="analysis-context" class="muted"></p>
+    <p class="muted">ここで変えた値は通常画面には反映されません。</p>
+    <div class="analysis-fields">
+      <label class="analysis-field" for="analysis-stock">相手ストック<input id="analysis-stock" type="number" min="0" max="49" step="1" inputmode="numeric"></label>
+      <label class="analysis-field" for="analysis-cx">元ストック内CX<input id="analysis-cx" type="number" min="0" max="8" step="1" inputmode="numeric"></label>
+    </div>
+    <div class="row between"><label id="analysis-refresh-label" for="analysis-refresh">リフレッシュ考慮</label><label class="refresh-toggle"><input id="analysis-refresh" type="checkbox" role="switch" aria-labelledby="analysis-refresh-label"><span id="analysis-refresh-state" class="refresh-track" aria-hidden="true"></span></label></div>
+    <div id="analysis-refresh-fields" class="analysis-fields" hidden>
+      <label class="analysis-field" for="analysis-waiting">控え室の総枚数<input id="analysis-waiting" type="number" min="0" max="50" step="1" inputmode="numeric"></label>
+      <label class="analysis-field" for="analysis-waitingCX">控え室のCX枚数<input id="analysis-waitingCX" type="number" min="0" max="8" step="1" inputmode="numeric"></label>
+      <label class="analysis-field" for="analysis-clockCX">クロック内のCX枚数<input id="analysis-clockCX" type="number" min="0" max="6" step="1" inputmode="numeric"></label>
+    </div>
+  </section>
+  <p id="analysis-error" class="analysis-card unknown" role="status" hidden></p>
+  <div id="analysis-results" class="analysis-summary" hidden>
+    <section class="analysis-card" aria-labelledby="analysis-result-title"><h3 id="analysis-result-title">キル率の比較</h3>
+      <div class="analysis-kpi"><div><label class="muted" for="analysis-before">魔石なし</label><output id="analysis-before"></output></div><div><label class="muted" for="analysis-after">魔石あり・加重</label><output id="analysis-after"></output></div><div><label class="muted" for="analysis-delta">差（ポイント）</label><output id="analysis-delta"></output></div></div>
+      <p id="analysis-unknown" class="muted" style="margin-top:7px"></p>
+      <p id="analysis-note" class="unknown" hidden>未計算分は補正していません。キル率は下限で、差も計算できた分だけです。</p>
+    </section>
+    <section class="analysis-card"><h3 id="analysis-branch-title">吸ったCX枚数ごとの結果</h3>
+      <table class="analysis-table" aria-labelledby="analysis-branch-title"><thead><tr><th scope="col">吸ったCX</th><th scope="col">発生確率</th><th scope="col">キル率</th><th scope="col">未計算</th></tr></thead><tbody id="analysis-branches"></tbody></table>
+    </section>
+    <section class="analysis-card"><h3 id="analysis-cx-title">元ストック内CXの感度分析</h3><p class="muted" id="analysis-cx-context"></p>
+      <table class="analysis-table" aria-labelledby="analysis-cx-title"><thead><tr><th scope="col">元CX</th><th scope="col">キル率</th><th scope="col">未計算</th></tr></thead><tbody id="analysis-cx-rows"></tbody></table>
+    </section>
+    <details class="analysis-card"><summary>到達レベル分布</summary><table class="analysis-table" aria-label="魔石なしとありの到達レベル分布"><thead><tr><th scope="col">到達レベル</th><th scope="col">魔石なし</th><th scope="col">魔石あり</th></tr></thead><tbody id="analysis-dist"></tbody></table></details>
+    <section class="analysis-card"><h3 id="analysis-stock-title">ストック枚数別のキル率</h3><p class="muted" id="analysis-stock-context"></p>
+      <table class="analysis-table" aria-labelledby="analysis-stock-title"><thead><tr><th scope="col">ストック</th><th scope="col">キル率</th><th scope="col">未計算</th></tr></thead><tbody id="analysis-stock-rows"></tbody></table>
+    </section>
+  </div>
+</div>
+</dialog>
+<script>
 const WS_MAX_HITS = 20;
 /* WS damage-only exact enumeration (rule 1.115 §§4.12, 9.1–9.4). */
 (function (root) {
@@ -459,6 +524,26 @@ function magicBranches(board,stock,stockCX) {
   return rows;
 }
 
+function analyzeMagic(board,stock,cx,evaluate=deckCX=>evaluateDamage({...board,deckCX})) {
+  const branches=magicBranches(board,stock,cx);
+  // Every legal scenario changes only post-Magic deck CX. Reuse those at most nine damage runs.
+  const byCX=new Map();
+  const damage=deckCX=>{
+    if(!byCX.has(deckCX)) byCX.set(deckCX,evaluate(deckCX));
+    return byCX.get(deckCX);
+  };
+  const before=damage(board.deckCX);
+  const after=WsMagic.aggregate(branches,damage);
+  const maxStock=50-board.deck-(board.withRefresh?board.waiting+board.clock+board.level:0);
+  const maxCX=Math.min(stock,8-board.deckCX-(board.withRefresh?board.waitingCX+board.clockCX:0));
+  const stockSweep=[], cxSweep=[];
+  for(let value=cx;value<=maxStock;value++)
+    stockSweep.push({value,...WsMagic.aggregate(magicBranches(board,value,cx),damage)});
+  for(let value=0;value<=maxCX;value++)
+    cxSweep.push({value,...WsMagic.aggregate(magicBranches(board,stock,value),damage)});
+  return {before,after,branches:branches.map(row=>({...row,result:damage(row.deckCX)})),stockSweep,cxSweep};
+}
+
 const refreshDefaults=()=>({enabled:false,expanded:true,waiting:'0',waitingCX:'0',clockCX:'0'});
 const refreshKeys=['waiting','waitingCX','clockCX'];
 let refresh=refreshDefaults();
@@ -521,7 +606,7 @@ try{
 let magicSignature='';
 function magicInputs(){return {board:readBoard(s.hits.slice(0,s.count)),stock:magic.stock,cx:readNumericField('magic-stock-cx')};}
 function resetMagicResults(){
-  for(const id of ['magic-draw','magic-comparison','magic-error'])$(id).hidden=true;
+  for(const id of ['magic-draw','magic-error'])$(id).hidden=true;
 }
 function renderMagic(){
   $('magic-stock').textContent=magic.stock+'枚';
@@ -533,44 +618,95 @@ function renderMagic(){
   if(key!==magicSignature){magicSignature=key;resetMagicResults();}
   try{localStorage.setItem('ws-calc-magic-v2',JSON.stringify(magic));}catch{}
 }
+
 const pct=p=>(100*p).toFixed(2)+'%';
-function actionMagic(compare) {
+function rollMagic() {
   $('magic-error').hidden=true;
   try{
     const {board,stock,cx}=magicInputs();
-    const branches=magicBranches(board,stock,cx);
-    const evaluate=deckCX=>evaluateDamage({...board,deckCX});
-    if(!compare){
-      const pick=WsMagic.sample(branches), result=evaluate(pick.deckCX);
-      $('magic-draw-absorb').textContent='吸ったCX：'+pick.absorbed+'枚';
-      $('magic-draw-deck').textContent='魔石後の山札：CX '+pick.deckCX+' / '+board.deck+'枚';
-      $('magic-draw-kill').textContent='キル率：'+pct(result.kill)+(result.unknown>0?'（未計算 '+pct(result.unknown)+'）':'');
-      const panel=$('magic-draw');panel.hidden=false;panel.classList.add('magic-flash');
-    }else{
-      const before=evaluate(board.deckCX), after=WsMagic.aggregate(branches,evaluate);
-      let delta=(after.kill-before.kill)*100;
-      if(Math.abs(delta)<0.005)delta=0;
-      $('magic-kill-comparison').textContent='キル率：なし '+pct(before.kill)+' ／ あり '+pct(after.kill);
-      $('magic-kill-gap').textContent='差（あり−なし）：'+(delta>0?'+':'')+delta.toFixed(2)+'ポイント';
-      $('magic-compare-note').hidden=before.unknown===0&&after.unknown===0;
-      const data=before.dist.slice(board.level).map((p,i)=>{
-        const lv=board.level+i;return ['Lv.'+lv,p,after.dist[lv]];
-      });
-      data.push(['未計算率',before.unknown,after.unknown]);
-      $('magic-dist').replaceChildren(...data.map(([label,a,b])=>{
-        const row=document.createElement('tr'), head=document.createElement('th');
-        head.scope='row';head.textContent=label;row.append(head);
-        for(const value of [a,b]){const cell=document.createElement('td');cell.textContent=pct(value);row.append(cell);}
-        return row;
-      }));
-      $('magic-comparison').hidden=false;
-    }
+    const pick=WsMagic.sample(magicBranches(board,stock,cx));
+    const result=evaluateDamage({...board,deckCX:pick.deckCX});
+    $('magic-draw-absorb').textContent='吸ったCX：'+pick.absorbed+'枚';
+    $('magic-draw-deck').textContent='魔石後の山札：CX '+pick.deckCX+' / '+board.deck+'枚';
+    $('magic-draw-kill').textContent='キル率：'+pct(result.kill)+(result.unknown>0?'（未計算 '+pct(result.unknown)+'）':'');
+    const panel=$('magic-draw');panel.hidden=false;panel.classList.add('magic-flash');
   }catch(error){
     if(!(error instanceof RangeError))throw error;
     resetMagicResults();
     $('magic-error').hidden=false;$('magic-error').textContent=error.message;
   }
 }
+
+const analysisDialog=$('magic-analysis');
+let analysisBoard;
+function openMagicAnalysis(){
+  const {board,stock,cx}=magicInputs();
+  analysisBoard=board; // Snapshot, including a copy of the hit sequence.
+  $('analysis-stock').value=stock;
+  $('analysis-cx').value=Number.isInteger(cx)?cx:'';
+  $('analysis-refresh').checked=board.withRefresh;
+  for(const key of refreshKeys) $('analysis-'+key).value=$(key).value;
+  $('analysis-context').textContent='開始 '+board.level+'-'+board.clock+' ／ 山札 CX '+board.deckCX+' / '+board.deck+'枚 ／ 打点 '+board.hits.join('・');
+  analysisDialog.showModal();
+  analysisDialog.scrollTop=0;
+  renderMagicAnalysis();
+}
+function analysisRow(label,values,{bar=null,current=false}={}){
+  const row=document.createElement('tr'), head=document.createElement('th');
+  head.scope='row';head.textContent=label;row.append(head);
+  if(current)row.dataset.current='';
+  values.forEach((p,i)=>{
+    const cell=document.createElement('td');cell.textContent=pct(p);
+    if(bar===i){
+      cell.dataset.bar='';
+      const track=document.createElement('div'), fill=document.createElement('div');
+      track.className='track';track.setAttribute('aria-hidden','true');
+      fill.className='bar';fill.style.width=Math.max(0,Math.min(100,p*100))+'%';
+      track.append(fill);cell.append(track);
+    }
+    row.append(cell);
+  });
+  return row;
+}
+function renderMagicAnalysis(){
+  if(!analysisDialog.open)return;
+  const withRefresh=$('analysis-refresh').checked;
+  $('analysis-refresh-fields').hidden=!withRefresh;
+  $('analysis-refresh-state').textContent=withRefresh?'ON':'OFF';
+  $('analysis-error').hidden=true;
+  const board={...analysisBoard,withRefresh};
+  if(withRefresh)for(const key of refreshKeys)board[key]=readNumericField('analysis-'+key);
+  const stock=readNumericField('analysis-stock'), cx=readNumericField('analysis-cx');
+  let result;
+  try{
+    result=analyzeMagic(board,stock,cx);
+  }catch(error){
+    if(!(error instanceof RangeError))throw error;
+    $('analysis-results').hidden=true;
+    $('analysis-error').textContent=error.message;
+    $('analysis-error').hidden=false;
+    return;
+  }
+  const {before,after,branches,stockSweep,cxSweep}=result;
+  $('analysis-before').textContent=pct(before.kill);
+  $('analysis-after').textContent=pct(after.kill);
+  const raw=(after.kill-before.kill)*100, delta=Math.abs(raw)<0.005?0:raw;
+  $('analysis-delta').textContent=(delta>0?'+':'')+delta.toFixed(2);
+  $('analysis-unknown').textContent='リフレッシュ '+(withRefresh?'ON':'OFF')+' ／ 未計算率：なし '+pct(before.unknown)+'・あり '+pct(after.unknown);
+  $('analysis-note').hidden=before.unknown===0&&after.unknown===0;
+  $('analysis-branches').replaceChildren(...branches.map(({absorbed,p,result})=>analysisRow(absorbed+'枚',[p,result.kill,result.unknown],{bar:0})));
+  $('analysis-stock-context').textContent='元ストック内CXは '+cx+'枚で固定。成立するストック枚数のみ表示。';
+  $('analysis-cx-context').textContent='ストックは '+stock+'枚で固定。成立するCX枚数のみ表示。';
+  for(const [id,rows,selected] of [['analysis-stock-rows',stockSweep,stock],['analysis-cx-rows',cxSweep,cx]])
+    $(id).replaceChildren(...rows.map(({value,kill,unknown})=>analysisRow(value+'枚',[kill,unknown],{bar:0,current:value===selected})));
+  $('analysis-dist').replaceChildren(...before.dist.slice(board.level).map((p,i)=>{
+    const level=board.level+i;
+    return analysisRow('Lv.'+level,[p,after.dist[level]]);
+  }));
+  $('analysis-results').hidden=false;
+}
+$('analysis-close').onclick=()=>analysisDialog.close();
+for(const field of analysisDialog.querySelectorAll('input'))field.addEventListener('input',renderMagicAnalysis);
 function options(el,min,max,fmt=String){el.replaceChildren(...Array.from({length:max-min+1},(_,i)=>{const o=document.createElement('option');o.value=i+min;o.textContent=fmt(i+min);return o;}));}
 options($('count'),1,WS_MAX_HITS,i=>i+'回');
 for(let i=0;i<6;i++){const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','クロック'+(i+1));b.onclick=()=>{s.ck=s.ck===i+1?i:i+1;render();};$('clock').append(b);}for(let i=1;i<=5;i++){const b=document.createElement('button');b.textContent=i;b.onclick=()=>{for(let j=0;j<s.count;j++)s.hits[j]=i;renderHits();render();};$('presets').append(b);}
@@ -605,9 +741,9 @@ for(const [suffix,delta] of [['minus',-1],['plus',1]]) $('magic-stock-'+suffix).
 };
 $('magic-stock-cx').value=magic.cx;
 $('magic-stock-cx').oninput=e=>{magic.cx=e.target.value;renderMagic();};
-$('magic-roll').onclick=()=>actionMagic(false);
+$('magic-roll').onclick=rollMagic;
 $('magic-draw').onanimationend=()=> $('magic-draw').classList.remove('magic-flash');
-$('magic-compare').onclick=()=>actionMagic(true);
+$('magic-compare').onclick=openMagicAnalysis;
 loadRefreshFields();renderHits();render();
 if(location.protocol==='https:'&&'serviceWorker'in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>

@@ -8,7 +8,7 @@ const m={exports:{}};
 new Function('module',refresh)(m);
 const legacy=app.match(/function calculate.*(?=\nconst \$=)/)[0];
 const newCode=app.slice(app.indexOf('const WsMagic ='),app.indexOf('const refreshDefaults'));
-const {WsMagic,magicBranches,evaluateDamage}=new Function('WsRefresh',legacy+'\n'+newCode+'\nreturn {WsMagic,magicBranches,evaluateDamage};')(m.exports);
+const {WsMagic,magicBranches,evaluateDamage,analyzeMagic}=new Function('WsRefresh',legacy+'\n'+newCode+'\nreturn {WsMagic,magicBranches,evaluateDamage,analyzeMagic};')(m.exports);
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-12, a+' != '+b);
 const start={deck:4,deckCX:1,level:3,clock:6,waiting:10,waitingCX:0,clockCX:0,hits:[1],withRefresh:false};
 
@@ -63,4 +63,38 @@ test('all legal hypergeometric populations conserve total probability',()=>{
       near(b.reduce((p,r)=>p+r.p,0),1);
       for(const r of b) assert.ok(r.deckCX>=0&&r.deckCX<=n&&r.absorbed<=s&&r.p>0);
     }
+});
+
+test('analysis gives exact conditional, weighted and sweep results using one evaluation per deck CX',()=>{
+  for(const withRefresh of [false,true]){
+    const board=Object.freeze({...start,withRefresh});
+    const calls=[];
+    const a=analyzeMagic(board,2,0,deckCX=>{
+      calls.push(deckCX);
+      return evaluateDamage({...board,deckCX});
+    });
+    near(a.before.kill,3/4);
+    near(a.after.kill,5/6);
+    near(a.branches[1].p,1/3);
+    near(a.branches[1].result.kill,1);
+    near(a.stockSweep.find(x=>x.value===4).kill,7/8);
+    near(a.cxSweep.find(x=>x.value===1).kill,2/3);
+    assert.equal(a.stockSweep.at(-1).value,withRefresh?27:46);
+    assert.equal(new Set(calls).size,calls.length);
+    assert.ok(calls.length<=9);
+    assert.equal(board.deckCX,1);
+  }
+});
+
+test('analysis preserves unknown mass and never sweeps impossible allocations',()=>{
+  const board={...start,level:0,clock:0,hits:[2,3]};
+  const a=analyzeMagic(board,2,0);
+  near(a.after.unknown,5/6);
+  for(const r of [a.after,...a.stockSweep,...a.cxSweep])
+    near(r.dist.reduce((sum,p)=>sum+p,0)+r.unknown,1);
+  const b=analyzeMagic({...start,withRefresh:true,waiting:32,waitingCX:5},2,1);
+  assert.equal(b.stockSweep[0].value,1);
+  assert.equal(b.stockSweep.at(-1).value,5);
+  assert.equal(b.cxSweep.at(-1).value,2);
+  assert.throws(()=>analyzeMagic(board,2,3),RangeError);
 });
