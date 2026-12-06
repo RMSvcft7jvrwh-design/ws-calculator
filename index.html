@@ -329,7 +329,7 @@ const WS_MAX_HITS = 20;
 })(globalThis);
 </script><script>
 'use strict';
-const defaults=()=>({n:26,c:8,lv:1,ck:4,count:2,hits:[2,2,2,...Array(WS_MAX_HITS-3).fill(0)]});
+const defaults=()=>({n:26,c:8,lv:1,ck:4,count:3,hits:[2,2,2,...Array(WS_MAX_HITS-3).fill(0)]});
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(+v)?Math.trunc(+v):a));
 let s=defaults();try{const t=JSON.parse(localStorage.getItem('ws-calc-v1'));if(t){s.n=clamp(t.n,1,50);s.c=clamp(t.c,0,Math.min(8,s.n));s.lv=clamp(t.lv,0,3);s.ck=clamp(t.ck,0,6);s.count=clamp(t.count,1,WS_MAX_HITS);if(Array.isArray(t.hits))s.hits=s.hits.map((v,i)=>clamp(t.hits[i]??v,0,10));}}catch{}
 function calculate(n,c,lv,ck,hits){let states=[{n,c,h:7*lv+ck,p:1}],unknown=0;for(const hit of hits){if(!hit)continue;const next=new Map();const add=(n,c,h,p)=>{if(!(p>0))return;const key=n+','+c+','+h;const t=next.get(key);if(t)t.p+=p;else next.set(key,{n,c,h,p});};for(const t of states){if(t.h>=28){add(0,0,28,t.p);continue;}let q=t.p;for(let i=0;i<hit;i++){const rem=t.n-i;if(rem<=1){unknown+=q;break;}const cancel=q*t.c/rem;add(rem-1,t.c-1,t.h,cancel);q*=Math.max(0,rem-t.c)/rem;if(q===0)break;if(i===hit-1){const h=Math.min(28,t.h+hit);add(h===28?0:rem-1,h===28?0:t.c,h,q);}}}states=[...next.values()];}const dist=[0,0,0,0,0];for(const t of states)dist[Math.min(4,Math.floor(t.h/7))]+=t.p;return {dist,unknown};}

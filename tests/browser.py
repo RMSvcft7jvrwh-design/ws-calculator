@@ -50,7 +50,9 @@ def run(url):
         page.on('pageerror', lambda exc: errors.append(str(exc)))
         page.goto(url)
         expect(page.locator('#start')).to_have_text('開始：1-4')
-        expect(page.locator('#dist .pct')).to_have_text(['79.53%', '20.47%', '0.00%', '0.00%'])
+        expect(page.locator('#count')).to_have_value('3')
+        expect(page.locator('#hits select')).to_have_count(3)
+        expect(page.locator('#dist .pct')).to_have_text(['54.72%', '45.28%', '0.00%', '0.00%'])
         expect(page.locator('#refresh-fields')).to_be_hidden()
         expect(page.locator('#refresh-result')).to_be_hidden()
 
@@ -141,7 +143,9 @@ def run(url):
         network_down.clear()
         page.locator('#reset').tap()
         expect(page.locator('#start')).to_have_text('開始：1-4')
-        expect(page.locator('#dist .pct')).to_have_text(['79.53%', '20.47%', '0.00%', '0.00%'])
+        expect(page.locator('#count')).to_have_value('3')
+        expect(page.locator('#hits select')).to_have_count(3)
+        expect(page.locator('#dist .pct')).to_have_text(['54.72%', '45.28%', '0.00%', '0.00%'])
         # Migrate an old ten-slot save without discarding its values.
         page.evaluate("""localStorage.setItem('ws-calc-v1', JSON.stringify(
           {n:26,c:0,lv:1,ck:1,count:10,hits:[1,2,3,4,5,1,2,3,4,5]}))""")
