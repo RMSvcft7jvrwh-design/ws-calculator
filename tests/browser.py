@@ -6,6 +6,7 @@ Run from the repository with: python3 tests/browser.py
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
+import re
 from pathlib import Path
 import ssl
 import socket
@@ -130,7 +131,7 @@ def run(url):
         fold.tap()
         page.set_viewport_size({'width':320,'height':844})
 
-        # Ensure no horizontal page scroll, except the intentional hit selector strip.
+        # Verify the phone-width page does not scroll horizontally.
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.wait_for_function("navigator.serviceWorker.controller !== null", timeout=10000)
         if browser_type == 'chromium':
@@ -147,6 +148,12 @@ def run(url):
         expect(page.locator('#refresh-fields')).to_be_hidden()
         expect(page.locator('#refresh-collapse')).to_have_attribute('aria-expanded','false')
         expect(page.locator('#kill')).to_have_text('100.00%')
+        page.get_by_text('魔石ガチャ',exact=True).tap()
+        page.locator('#magic-compare').tap()
+        expect(page.locator('#magic-kill-comparison')).to_have_text('キル率：なし 100.00% ／ あり 100.00%')
+        page.locator('#magic-roll').tap()
+        expect(page.locator('#magic-draw-kill')).to_have_text('キル率：100.00%')
+        page.get_by_text('魔石ガチャ',exact=True).tap()
         page.locator('#ck-minus').tap()
         expect(page.locator('#ck')).to_have_text('5')
         expect(page.locator('#clock button.on')).to_have_count(5)
@@ -166,6 +173,37 @@ def run(url):
         expect(page.locator('#count')).to_have_value('3')
         expect(page.locator('#hits select')).to_have_count(3)
         expect(page.locator('#dist .pct')).to_have_text(['54.72%', '45.28%', '0.00%', '0.00%'])
+        # Verify all nine slots fit on the narrow iPhone-like view, and compare a known fixture.
+        page.select_option('#count','9')
+        expect(page.locator('#hits select')).to_have_count(9)
+        assert page.locator('#hits select').evaluate_all('els => new Set(els.map(e => e.getBoundingClientRect().top)).size') == 3
+        assert page.locator('#hits').evaluate('(e) => e.scrollWidth === e.clientWidth')
+        page.locator('#lv-plus').tap()
+        page.locator('#lv-plus').tap()
+        page.locator('#ck-plus').tap()
+        page.locator('#ck-plus').tap()
+        page.select_option('#count','1')
+        page.get_by_label('1回目の打点',exact=True).select_option('1')
+        page.locator('#n').evaluate("(el) => { el.value = '4'; el.dispatchEvent(new Event('input')); }")
+        for _ in range(3):
+            page.locator('#cx-minus').tap()
+        expect(page.locator('#deck')).to_have_text('1/4')
+        page.get_by_text('魔石ガチャ',exact=True).tap()
+        expect(page.locator('#magic-stock-cx-note')).to_have_text('0枚と仮定')
+        page.locator('#magic-stock-plus').tap()
+        page.locator('#magic-stock-plus').tap()
+        page.locator('#magic-compare').tap()
+        expect(page.locator('#magic-kill-comparison')).to_have_text('キル率：なし 75.00% ／ あり 83.33%')
+        expect(page.locator('#magic-kill-gap')).to_have_text('差（あり−なし）：+8.33ポイント')
+        page.locator('#magic-roll').tap()
+        expect(page.locator('#magic-draw-absorb')).to_have_text(re.compile(r'^吸ったCX：[01]枚$'))
+        expect(page.locator('#magic-draw-kill')).to_have_text(re.compile(r'^キル率：(75|100)\.00%$'))
+        page.locator('#magic-roll').tap()
+        expect(page.locator('#deck')).to_have_text('1/4')
+        page.locator('#magic-stock-plus').tap()
+        expect(page.locator('#magic-comparison')).to_be_hidden()
+        page.get_by_text('魔石ガチャ',exact=True).tap()
+
         # Migrate an old ten-slot save without discarding its values.
         page.evaluate("""localStorage.setItem('ws-calc-v1', JSON.stringify(
           {n:26,c:0,lv:1,ck:1,count:10,hits:[1,2,3,4,5,1,2,3,4,5]}))""")

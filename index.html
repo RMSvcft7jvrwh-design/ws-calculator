@@ -75,11 +75,12 @@ input[type=range] {flex:1;min-width:0;accent-color:var(--accent);height:26px;mar
 .board-stepper output {white-space:nowrap}
 @media(max-width:350px) {.board-steppers {gap:8px}.board-stepper output {font-size:17px}}
 .stepper button {min-height:44px;padding:0;font-size:20px;font-weight:700;line-height:1;touch-action:manipulation;color:var(--accent)}
+.stepper button:active:not(:disabled) {transform:translateY(1px);box-shadow:inset 0 2px 4px #0006}
 .stepper button:disabled {opacity:.42;cursor:default}
 .stepper output {text-align:center;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
 .range output {width:25px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-.scroll {display:flex;gap:7px;overflow-x:auto;padding:0 0 5px;scrollbar-width:thin}
-.hit {flex:0 0 50px;display:grid;gap:3px;text-align:center}
+.hits-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.hit {min-width:0;display:grid;gap:3px;text-align:center}
 .hit select {width:100%;padding:4px}
 .presets button {flex:1;min-width:0;padding:3px;min-height:32px}
 .dist {display:grid;gap:8px}
@@ -169,6 +170,23 @@ details a {color:var(--accent)}
   background:linear-gradient(105deg,#251728,#1b141f);
 }
 #kill {color:var(--red);font-size:20px;font-weight:800}
+
+.magic {color:var(--text);border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.magic > summary {font-size:14px;font-weight:700;padding:8px 10px;min-height:36px}
+.magic-panel {display:grid;gap:8px;padding:0 10px 10px}
+.magic-params > summary {padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+.magic-params input {width:64px;min-height:36px;font-size:16px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:4px 6px}
+.magic-buttons {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.magic-buttons button {min-height:44px;font-size:13px;font-weight:700;padding:3px 4px;touch-action:manipulation}
+#magic-roll {color:var(--accent)}
+.magic-result {border:1px solid var(--line);border-radius:7px;padding:7px 8px;font-variant-numeric:tabular-nums}
+.magic-result p {margin:2px 0}
+#magic-draw.magic-flash {animation:magic-flash .23s ease-out}
+@keyframes magic-flash {from {box-shadow:0 0 12px #b8a6ff80} to {box-shadow:none}}
+@media(prefers-reduced-motion:reduce) {#magic-draw.magic-flash {animation:none}}
+.magic table {border-collapse:collapse;width:100%;margin-top:6px;font-size:12px}
+.magic th,.magic td {border-top:1px solid var(--line);padding:4px;text-align:right}
+.magic th:first-child {text-align:left}
 </style></head><body><main>
 <header class="row between"><h1>WS 山札計算機</h1><button id="reset" aria-label="初期値に戻す">↻</button></header>
 <div class="board-steppers">
@@ -183,6 +201,21 @@ details a {color:var(--accent)}
 </div><div id="clock" class="clock"></div>
 <div class="row between line"><h2>山札</h2><div class="row"><span id="deck" class="number"></span><span id="density" class="muted"></span></div></div>
 <div class="row range"><label for="n">山</label><input id="n" type="range" min="1" max="50"><output id="no"></output></div><div class="row between"><span id="cx-label">CX</span><div class="stepper cx-stepper" role="group" aria-labelledby="cx-label"><button type="button" id="cx-minus" aria-label="山札のCXを1枚減らす">−</button><output id="co" aria-label="山札のCX枚数">0</output><button type="button" id="cx-plus" aria-label="山札のCXを1枚増やす">＋</button></div></div>
+<details id="magic" class="magic">
+<summary>魔石ガチャ</summary>
+<div class="magic-panel">
+  <div class="row between"><span id="magic-stock-label">相手ストック</span><div class="stepper cx-stepper" role="group" aria-labelledby="magic-stock-label"><button type="button" id="magic-stock-minus" aria-label="相手ストックを1枚減らす">−</button><output id="magic-stock" aria-label="相手ストック枚数">0</output><button type="button" id="magic-stock-plus" aria-label="相手ストックを1枚増やす">＋</button></div></div>
+  <details class="magic-params"><summary>元ストック内CX <span id="magic-stock-cx-note">0枚と仮定</span></summary><label class="row between" for="magic-stock-cx">元ストック内CX枚数<input id="magic-stock-cx" type="number" inputmode="numeric" min="0" max="8" step="1"></label></details>
+  <div class="magic-buttons"><button type="button" id="magic-roll">1回回す</button><button type="button" id="magic-compare">魔石込みで比較</button></div>
+  <p id="magic-error" class="unknown" role="status" hidden></p>
+  <div id="magic-draw" class="magic-result" aria-live="polite" hidden><p id="magic-draw-absorb"></p><p id="magic-draw-deck"></p><p id="magic-draw-kill"></p></div>
+  <div id="magic-comparison" class="magic-result" aria-live="polite" hidden>
+    <p id="magic-kill-comparison"></p><p id="magic-kill-gap"></p>
+    <p id="magic-compare-note" class="muted" hidden>未計算分は含めずに比較しています。</p>
+    <table aria-label="魔石なしとありの到達レベル分布"><thead><tr><th scope="col">到達レベル</th><th scope="col">魔石なし</th><th scope="col">魔石あり</th></tr></thead><tbody id="magic-dist"></tbody></table>
+  </div>
+</div>
+</details>
 <div class="row between line">
   <label for="refresh" id="refresh-label"><strong>リフレッシュ考慮</strong></label>
   <div class="row refresh-actions">
@@ -196,7 +229,7 @@ details a {color:var(--accent)}
 <label class="row between" for="clockCX">現在のクロック内のCX枚数<input id="clockCX" type="number" inputmode="numeric" min="0" max="6" step="1"></label>
 </div>
 <p id="refresh-error" role="status" hidden></p>
-<div class="row between line"><h2>ダメージ回数</h2><select id="count" aria-label="ダメージ回数"></select></div><div id="hits" class="scroll"></div><div id="presets" class="row presets"><span class="muted">一括入力</span></div>
+<div class="row between line"><h2>ダメージ回数</h2><select id="count" aria-label="ダメージ回数"></select></div><div id="hits" class="hits-grid"></div><div id="presets" class="row presets"><span class="muted">一括入力</span></div>
 <div class="row between line"><h2>到達レベル分布</h2><span id="start" class="muted"></span></div><div id="refresh-result" hidden><div class="row between"><strong>キル率</strong><output id="kill"></output></div><p id="deck-out" class="muted" hidden></p></div><div id="dist" class="dist" aria-live="polite"></div><div id="unknown" class="unknown" hidden></div>
 <details id="legacy-rules"><summary>計算条件</summary><p>無作為な山札からカードを順番にめくる厳密確率計算。CXが出た時点でキャンセルし、それまでにめくったカードも山から除外します。通常のキャンセル可能なダメージのみ対応。7クロックでレベルアップ、Lv.4で敗北。山札が尽きる分岐はリフ未計算として分離し、結果を100%に再正規化しません。トリガーによる防御側の山札変化、特殊効果、回復は含みません。</p><p>入力は端末内に保存されます（保存可能なブラウザの場合）。通信や外部ライブラリは不要です。</p></details>
 <details id="refresh-rules" hidden><summary>計算条件</summary>
@@ -346,6 +379,61 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(+v)?Math.trunc(+v):a)
 let s=defaults();try{const t=JSON.parse(localStorage.getItem('ws-calc-v1'));if(t){s.n=clamp(t.n,1,50);s.c=clamp(t.c,0,Math.min(8,s.n));s.lv=clamp(t.lv,0,3);s.ck=clamp(t.ck,0,6);s.count=clamp(t.count,1,WS_MAX_HITS);if(Array.isArray(t.hits))s.hits=s.hits.map((v,i)=>clamp(t.hits[i]??v,0,10));}}catch{}
 function calculate(n,c,lv,ck,hits){let states=[{n,c,h:7*lv+ck,p:1}],unknown=0;for(const hit of hits){if(!hit)continue;const next=new Map();const add=(n,c,h,p)=>{if(!(p>0))return;const key=n+','+c+','+h;const t=next.get(key);if(t)t.p+=p;else next.set(key,{n,c,h,p});};for(const t of states){if(t.h>=28){add(0,0,28,t.p);continue;}let q=t.p;for(let i=0;i<hit;i++){const rem=t.n-i;if(rem<=1){unknown+=q;break;}const cancel=q*t.c/rem;add(rem-1,t.c-1,t.h,cancel);q*=Math.max(0,rem-t.c)/rem;if(q===0)break;if(i===hit-1){const h=Math.min(28,t.h+hit);add(h===28?0:rem-1,h===28?0:t.c,h,q);}}}states=[...next.values()];}const dist=[0,0,0,0,0];for(const t of states)dist[Math.min(4,Math.floor(t.h/7))]+=t.p;return {dist,unknown};}
 const $=id=>document.getElementById(id);
+const WsMagic = (() => {
+  function choose(n,k) {
+    if(k<0||k>n)return 0;
+    k=Math.min(k,n-k);
+    let result=1;
+    for(let i=1;i<=k;i++) result=result*(n-i+1)/i;
+    return result;
+  }
+  function distribution(n,c,s,k) {
+    if (![n,c,s,k].every(Number.isInteger)||n<1||s<0||n+s>50||c<0||c>n||k<0||k>s||c+k>8)
+      throw new RangeError('山札・ストックとCXの枚数を確認（山札＋ストックは50枚、CXは合計8枚まで）。');
+    const total=n+s, cx=c+k, normal=total-cx, denom=choose(total,s);
+    const branches=[];
+    for(let x=Math.max(0,s-normal);x<=Math.min(s,cx);x++)
+      branches.push({absorbed:x,deckCX:cx-x,p:choose(cx,x)*choose(normal,s-x)/denom});
+    return branches;
+  }
+  function sample(branches,u=Math.random()) {
+    if(!(u>=0&&u<1))throw new RangeError('抽選値は0以上1未満です。');
+    let accum=0;
+    for(const row of branches){accum+=row.p;if(u<accum)return row;}
+    return branches[branches.length-1]; // floating point tail only
+  }
+  function aggregate(branches,evaluate) {
+    const out={dist:[0,0,0,0,0],kill:0,unknown:0,deckOut:0};
+    for(const {deckCX,p} of branches){
+      const r=evaluate(deckCX);
+      for(let lv=0;lv<5;lv++)out.dist[lv]+=p*r.dist[lv];
+      out.kill+=p*r.kill;out.unknown+=p*r.unknown;out.deckOut+=p*r.deckOut;
+    }
+    return out;
+  }
+  return {distribution,sample,aggregate};
+})();
+function evaluateDamage(board) {
+  const {deck,deckCX,level,clock,hits,withRefresh}=board;
+  if(withRefresh){
+    const r=WsRefresh.calculate(board);
+    return {dist:r.levels,kill:r.kill,unknown:r.uncalculated,deckOut:r.deckOut};
+  }
+  const r=calculate(deck,deckCX,level,clock,hits);
+  return {...r,kill:r.dist[4],deckOut:0};
+}
+function magicBranches(board,stock,stockCX) {
+  const rows=WsMagic.distribution(board.deck,board.deckCX,stock,stockCX);
+  if(board.withRefresh){
+    WsRefresh.validate(board);
+    if(board.deck+stock+board.waiting+board.clock+board.level>50)
+      throw new RangeError('山札・ストック・控え室・クロック・レベル置場の合計は50枚以内です。');
+    if(board.deckCX+stockCX+board.waitingCX+board.clockCX>8)
+      throw new RangeError('山札・ストック・控え室・クロックのCX合計は8枚以内です。');
+  }
+  return rows;
+}
+
 const refreshDefaults=()=>({enabled:false,expanded:true,waiting:'0',waitingCX:'0',clockCX:'0'});
 const refreshKeys=['waiting','waitingCX','clockCX'];
 let refresh=refreshDefaults();
@@ -361,6 +449,16 @@ function loadRefreshFields() {
   $('refresh').checked=refresh.enabled;
   for (const key of refreshKeys) $(key).value=refresh[key];
 }
+function readNumericField(id){
+  const field=$(id);
+  return field.value!==''&&field.validity.valid?field.valueAsNumber:NaN;
+}
+function readBoard(hits) {
+  const board={deck:s.n,deckCX:s.c,level:s.lv,clock:s.ck,hits,withRefresh:refresh.enabled};
+  if(refresh.enabled) Object.assign(board,{waiting:readNumericField('waiting'),
+    waitingCX:readNumericField('waitingCX'),clockCX:readNumericField('clockCX')});
+  return board;
+}
 function renderRefresh(hits) {
   const enabled=refresh.enabled;
   const expanded=enabled&&refresh.expanded;
@@ -373,19 +471,15 @@ function renderRefresh(hits) {
   $('legacy-rules').hidden=enabled;
   $('refresh-result').hidden=true;
   $('refresh-error').hidden=true;
-  if (!enabled) return calculate(s.n,s.c,s.lv,s.ck,hits);
-  const values=refreshKeys.map(key=>{
-    const field=$(key);
-    return field.value!=='' && field.validity.valid ? field.valueAsNumber : NaN;
-  });
+  const board=readBoard(hits);
+  if(!enabled)return evaluateDamage(board);
   try {
-    const result=WsRefresh.calculate({deck:s.n,deckCX:s.c,level:s.lv,clock:s.ck,
-      waiting:values[0],waitingCX:values[1],clockCX:values[2],hits});
+    const result=evaluateDamage(board);
     $('refresh-result').hidden=false;
     $('kill').textContent=(100*result.kill).toFixed(2)+'%';
     $('deck-out').hidden=result.deckOut===0;
     $('deck-out').textContent='うち山札切れによる敗北：'+(100*result.deckOut).toFixed(2)+'%';
-    return {dist:result.levels,unknown:result.uncalculated};
+    return result;
   } catch(error) {
     if (!(error instanceof RangeError)) throw error;
     $('refresh-error').hidden=false;
@@ -393,13 +487,72 @@ function renderRefresh(hits) {
     return null;
   }
 }
+const magicDefaults=()=>({stock:0,cx:'0'});
+let magic=magicDefaults();
+try{
+  const saved=JSON.parse(localStorage.getItem('ws-calc-magic-v2'));
+  if(saved){magic.stock=clamp(saved.stock,0,49);if(typeof saved.cx==='string')magic.cx=saved.cx;}
+}catch{}
+let magicSignature='';
+function magicInputs(){return {board:readBoard(s.hits.slice(0,s.count)),stock:magic.stock,cx:readNumericField('magic-stock-cx')};}
+function resetMagicResults(){
+  for(const id of ['magic-draw','magic-comparison','magic-error'])$(id).hidden=true;
+}
+function renderMagic(){
+  $('magic-stock').textContent=magic.stock+'枚';
+  $('magic-stock-minus').disabled=magic.stock===0;
+  $('magic-stock-plus').disabled=magic.stock>=50-s.n;
+  const cx=readNumericField('magic-stock-cx');
+  $('magic-stock-cx-note').textContent=Number.isInteger(cx)?(cx===0?'0枚と仮定':cx+'枚'):'未入力';
+  const key=JSON.stringify(magicInputs());
+  if(key!==magicSignature){magicSignature=key;resetMagicResults();}
+  try{localStorage.setItem('ws-calc-magic-v2',JSON.stringify(magic));}catch{}
+}
+const pct=p=>(100*p).toFixed(2)+'%';
+function actionMagic(compare) {
+  $('magic-error').hidden=true;
+  try{
+    const {board,stock,cx}=magicInputs();
+    const branches=magicBranches(board,stock,cx);
+    const evaluate=deckCX=>evaluateDamage({...board,deckCX});
+    if(!compare){
+      const pick=WsMagic.sample(branches), result=evaluate(pick.deckCX);
+      $('magic-draw-absorb').textContent='吸ったCX：'+pick.absorbed+'枚';
+      $('magic-draw-deck').textContent='魔石後の山札：CX '+pick.deckCX+' / '+board.deck+'枚';
+      $('magic-draw-kill').textContent='キル率：'+pct(result.kill)+(result.unknown>0?'（未計算 '+pct(result.unknown)+'）':'');
+      const panel=$('magic-draw');panel.hidden=false;panel.classList.add('magic-flash');
+    }else{
+      const before=evaluate(board.deckCX), after=WsMagic.aggregate(branches,evaluate);
+      let delta=(after.kill-before.kill)*100;
+      if(Math.abs(delta)<0.005)delta=0;
+      $('magic-kill-comparison').textContent='キル率：なし '+pct(before.kill)+' ／ あり '+pct(after.kill);
+      $('magic-kill-gap').textContent='差（あり−なし）：'+(delta>0?'+':'')+delta.toFixed(2)+'ポイント';
+      $('magic-compare-note').hidden=before.unknown===0&&after.unknown===0;
+      const data=before.dist.slice(board.level).map((p,i)=>{
+        const lv=board.level+i;return ['Lv.'+lv,p,after.dist[lv]];
+      });
+      data.push(['未計算率',before.unknown,after.unknown]);
+      $('magic-dist').replaceChildren(...data.map(([label,a,b])=>{
+        const row=document.createElement('tr'), head=document.createElement('th');
+        head.scope='row';head.textContent=label;row.append(head);
+        for(const value of [a,b]){const cell=document.createElement('td');cell.textContent=pct(value);row.append(cell);}
+        return row;
+      }));
+      $('magic-comparison').hidden=false;
+    }
+  }catch(error){
+    if(!(error instanceof RangeError))throw error;
+    resetMagicResults();
+    $('magic-error').hidden=false;$('magic-error').textContent=error.message;
+  }
+}
 function options(el,min,max,fmt=String){el.replaceChildren(...Array.from({length:max-min+1},(_,i)=>{const o=document.createElement('option');o.value=i+min;o.textContent=fmt(i+min);return o;}));}
 options($('count'),1,WS_MAX_HITS,i=>i+'回');
 for(let i=0;i<6;i++){const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','クロック'+(i+1));b.onclick=()=>{s.ck=s.ck===i+1?i:i+1;render();};$('clock').append(b);}for(let i=1;i<=5;i++){const b=document.createElement('button');b.textContent=i;b.onclick=()=>{for(let j=0;j<s.count;j++)s.hits[j]=i;renderHits();render();};$('presets').append(b);}
 function renderHits(){$('hits').replaceChildren();for(let i=0;i<s.count;i++){const wrap=document.createElement('label');wrap.className='hit';const span=document.createElement('span');span.className='muted';span.textContent=(i+1)+'回目';const sel=document.createElement('select');sel.setAttribute('aria-label',(i+1)+'回目の打点');options(sel,0,10);sel.value=s.hits[i];sel.onchange=()=>{s.hits[i]=+sel.value;render();};wrap.append(span,sel);$('hits').append(wrap);}}
-function render(){$('lv').textContent='Lv.'+s.lv;$('ck').textContent=s.ck;$('lv-minus').disabled=s.lv===0;$('lv-plus').disabled=s.lv===3;$('ck-minus').disabled=s.ck===0;$('ck-plus').disabled=s.ck===6;$('count').value=s.count;$('n').value=s.n;$('cx-minus').disabled=s.c===0;$('cx-plus').disabled=s.c>=Math.min(8,s.n);$('no').textContent=s.n;$('co').textContent=s.c;$('deck').textContent=s.c+'/'+s.n;$('density').textContent=(100*s.c/s.n).toFixed(1)+'%';$('start').textContent='開始：'+s.lv+'-'+s.ck;[...$('clock').children].forEach((b,i)=>{b.classList.toggle('on',i<s.ck);b.setAttribute('aria-pressed',String(i<s.ck));});const r=renderRefresh(s.hits.slice(0,s.count));try{localStorage.setItem('ws-calc-v1',JSON.stringify(s));localStorage.setItem('ws-calc-refresh-v2',JSON.stringify(refresh));}catch{}$('dist').replaceChildren();if(!r){$('unknown').hidden=true;return;}for(let i=s.lv;i<=4;i++){const p=r.dist[i];const row=document.createElement('div');row.className='result';const a=document.createElement('b');a.textContent='Lv.'+i;const b=document.createElement('span');b.className='muted';b.textContent=i===4?'敗北':i===s.lv?'維持':'+'+(i-s.lv);const track=document.createElement('div');track.className='track';const bar=document.createElement('div');bar.className='bar';bar.style.width=Math.max(0,Math.min(100,p*100))+'%';bar.style.background=i===4?'var(--red)':i===s.lv?'var(--green)':i===s.lv+1?'#c49a45':'#d97736';track.append(bar);const pct=document.createElement('span');pct.className='pct';pct.textContent=(p*100).toFixed(2)+'%';row.append(a,b,track,pct);$('dist').append(row);} $('unknown').hidden=!refresh.enabled&&r.unknown<1e-10;$('unknown').textContent=(refresh.enabled?'未計算率：':'リフ未計算：')+(r.unknown*100).toFixed(2)+'%'+(r.unknown>0?'（各確率は下限）':'');}
+function render(){renderMagic();$('lv').textContent='Lv.'+s.lv;$('ck').textContent=s.ck;$('lv-minus').disabled=s.lv===0;$('lv-plus').disabled=s.lv===3;$('ck-minus').disabled=s.ck===0;$('ck-plus').disabled=s.ck===6;$('count').value=s.count;$('n').value=s.n;$('cx-minus').disabled=s.c===0;$('cx-plus').disabled=s.c>=Math.min(8,s.n);$('no').textContent=s.n;$('co').textContent=s.c;$('deck').textContent=s.c+'/'+s.n;$('density').textContent=(100*s.c/s.n).toFixed(1)+'%';$('start').textContent='開始：'+s.lv+'-'+s.ck;[...$('clock').children].forEach((b,i)=>{b.classList.toggle('on',i<s.ck);b.setAttribute('aria-pressed',String(i<s.ck));});const r=renderRefresh(s.hits.slice(0,s.count));try{localStorage.setItem('ws-calc-v1',JSON.stringify(s));localStorage.setItem('ws-calc-refresh-v2',JSON.stringify(refresh));}catch{}$('dist').replaceChildren();if(!r){$('unknown').hidden=true;return;}for(let i=s.lv;i<=4;i++){const p=r.dist[i];const row=document.createElement('div');row.className='result';const a=document.createElement('b');a.textContent='Lv.'+i;const b=document.createElement('span');b.className='muted';b.textContent=i===4?'敗北':i===s.lv?'維持':'+'+(i-s.lv);const track=document.createElement('div');track.className='track';const bar=document.createElement('div');bar.className='bar';bar.style.width=Math.max(0,Math.min(100,p*100))+'%';bar.style.background=i===4?'var(--red)':i===s.lv?'var(--green)':i===s.lv+1?'#c49a45':'#d97736';track.append(bar);const pct=document.createElement('span');pct.className='pct';pct.textContent=(p*100).toFixed(2)+'%';row.append(a,b,track,pct);$('dist').append(row);} $('unknown').hidden=!refresh.enabled&&r.unknown<1e-10;$('unknown').textContent=(refresh.enabled?'未計算率：':'リフ未計算：')+(r.unknown*100).toFixed(2)+'%'+(r.unknown>0?'（各確率は下限）':'');}
 function bindStepper(id,key,max){for(const [suffix,delta] of [['minus',-1],['plus',1]]){ $(id+'-'+suffix).onclick=()=>{const next=clamp(s[key]+delta,0,max);if(next!==s[key]){s[key]=next;render();}}; }}
-bindStepper('lv','lv',3);bindStepper('ck','ck',6);$('n').oninput=e=>{s.n=+e.target.value;s.c=Math.min(s.c,s.n);render();};function stepCX(delta){const next=clamp(s.c+delta,0,Math.min(8,s.n));if(next!==s.c){s.c=next;render();}}$('cx-minus').onclick=()=>stepCX(-1);$('cx-plus').onclick=()=>stepCX(1);$('count').onchange=e=>{s.count=+e.target.value;renderHits();render();};$('reset').onclick=()=>{s=defaults();refresh=refreshDefaults();loadRefreshFields();renderHits();render();};
+bindStepper('lv','lv',3);bindStepper('ck','ck',6);$('n').oninput=e=>{s.n=+e.target.value;s.c=Math.min(s.c,s.n);render();};function stepCX(delta){const next=clamp(s.c+delta,0,Math.min(8,s.n));if(next!==s.c){s.c=next;render();}}$('cx-minus').onclick=()=>stepCX(-1);$('cx-plus').onclick=()=>stepCX(1);$('count').onchange=e=>{s.count=+e.target.value;renderHits();render();};$('reset').onclick=()=>{s=defaults();refresh=refreshDefaults();magic=magicDefaults();$('magic-stock-cx').value=magic.cx;$('magic').open=false;resetMagicResults();loadRefreshFields();renderHits();render();};
 $('refresh').onchange=e=>{refresh.enabled=e.target.checked;if(refresh.enabled)refresh.expanded=true;render();};
 $('refresh-collapse').onclick=()=>{
   if(!refresh.enabled)return;
@@ -408,6 +561,14 @@ $('refresh-collapse').onclick=()=>{
   render();
 };
 for(const key of refreshKeys) $(key).oninput=e=>{refresh[key]=e.target.value;render();};
+for(const [suffix,delta] of [['minus',-1],['plus',1]]) $('magic-stock-'+suffix).onclick=()=>{
+  if(delta<0&&magic.stock>0||delta>0&&magic.stock<50-s.n){magic.stock+=delta;renderMagic();}
+};
+$('magic-stock-cx').value=magic.cx;
+$('magic-stock-cx').oninput=e=>{magic.cx=e.target.value;renderMagic();};
+$('magic-roll').onclick=()=>actionMagic(false);
+$('magic-draw').onanimationend=()=> $('magic-draw').classList.remove('magic-flash');
+$('magic-compare').onclick=()=>actionMagic(true);
 loadRefreshFields();renderHits();render();
 if(location.protocol==='https:'&&'serviceWorker'in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>
