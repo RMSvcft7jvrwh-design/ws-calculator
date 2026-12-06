@@ -219,7 +219,14 @@ body:has(#magic-analysis[open]) {overflow:hidden}
 .analysis-header h2 {font-size:22px}
 .analysis-header button {min-height:44px;flex:none}
 .analysis-card {min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-.analysis-card h3 {font-size:15px;margin:0 0 7px}
+.analysis-bulk {display:flex;justify-content:flex-end}
+.analysis-bulk button {min-height:44px;color:var(--accent)}
+.analysis-fold {padding:0;color:var(--text);font-size:inherit;line-height:inherit}
+.analysis-fold > summary {min-height:44px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;list-style:none}
+.analysis-fold > summary::-webkit-details-marker {display:none}
+.analysis-fold > summary::after {content:'＋';color:var(--accent)}
+.analysis-fold[open] > summary::after {content:'−'}
+.analysis-panel-body {min-width:0;padding:0 12px 12px}
 .analysis-card p + p {margin-top:5px}
 .analysis-field {min-width:0}
 .analysis-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
@@ -292,8 +299,9 @@ body:has(#magic-analysis[open]) {overflow:hidden}
 <dialog id="magic-analysis" aria-labelledby="analysis-title">
 <div class="analysis-shell">
   <header class="row between analysis-header"><div><p class="muted">WS 山札計算機 / 研究用</p><h2 id="analysis-title">魔石分析</h2></div><button type="button" id="analysis-close" autofocus>閉じる</button></header>
-  <section class="analysis-card" aria-labelledby="analysis-conditions">
-    <h3 id="analysis-conditions">分析条件</h3>
+  <div class="analysis-bulk"><button type="button" id="analysis-fold-all">すべて閉じる</button></div>
+  <details class="analysis-card analysis-fold" open><summary id="analysis-conditions">分析条件</summary>
+      <div class="analysis-panel-body">
     <p id="analysis-context" class="muted"></p>
     <p class="muted">ここで変えた値は通常画面には反映されません。</p>
     <div class="analysis-fields">
@@ -306,24 +314,28 @@ body:has(#magic-analysis[open]) {overflow:hidden}
       <label class="analysis-field" for="analysis-waitingCX">控え室のCX枚数<input id="analysis-waitingCX" type="number" min="0" max="8" step="1" inputmode="numeric"></label>
       <label class="analysis-field" for="analysis-clockCX">クロック内のCX枚数<input id="analysis-clockCX" type="number" min="0" max="6" step="1" inputmode="numeric"></label>
     </div>
-  </section>
+  </div></details>
   <p id="analysis-error" class="analysis-card unknown" role="status" hidden></p>
   <div id="analysis-results" class="analysis-summary" hidden>
-    <section class="analysis-card" aria-labelledby="analysis-result-title"><h3 id="analysis-result-title">キル率の比較</h3>
+    <details class="analysis-card analysis-fold" open><summary id="analysis-result-title">キル率の比較</summary>
+      <div class="analysis-panel-body">
       <div class="analysis-kpi"><div><label class="muted" for="analysis-before">魔石なし</label><output id="analysis-before"></output></div><div><label class="muted" for="analysis-after">魔石あり・加重</label><output id="analysis-after"></output></div><div><label class="muted" for="analysis-delta">差（ポイント）</label><output id="analysis-delta"></output></div></div>
       <p id="analysis-unknown" class="muted" style="margin-top:7px"></p>
       <p id="analysis-note" class="unknown" hidden>未計算分は補正していません。キル率は下限で、差も計算できた分だけです。</p>
-    </section>
-    <section class="analysis-card"><h3 id="analysis-branch-title">吸ったCX枚数ごとの結果</h3>
+    </div></details>
+    <details class="analysis-card analysis-fold"><summary id="analysis-branch-title">吸ったCX枚数ごとの結果</summary>
+      <div class="analysis-panel-body">
       <table class="analysis-table" aria-labelledby="analysis-branch-title"><thead><tr><th scope="col">吸ったCX</th><th scope="col">発生確率</th><th scope="col">キル率</th><th scope="col">未計算</th></tr></thead><tbody id="analysis-branches"></tbody></table>
-    </section>
-    <section class="analysis-card"><h3 id="analysis-cx-title">元ストック内CXの感度分析</h3><p class="muted" id="analysis-cx-context"></p>
+    </div></details>
+    <details class="analysis-card analysis-fold"><summary id="analysis-cx-title">元ストック内CXの感度分析</summary>
+      <div class="analysis-panel-body"><p class="muted" id="analysis-cx-context"></p>
       <table class="analysis-table" aria-labelledby="analysis-cx-title"><thead><tr><th scope="col">元CX</th><th scope="col">キル率</th><th scope="col">未計算</th></tr></thead><tbody id="analysis-cx-rows"></tbody></table>
-    </section>
-    <details class="analysis-card"><summary>到達レベル分布</summary><table class="analysis-table" aria-label="魔石なしとありの到達レベル分布"><thead><tr><th scope="col">到達レベル</th><th scope="col">魔石なし</th><th scope="col">魔石あり</th></tr></thead><tbody id="analysis-dist"></tbody></table></details>
-    <section class="analysis-card"><h3 id="analysis-stock-title">ストック枚数別のキル率</h3><p class="muted" id="analysis-stock-context"></p>
+    </div></details>
+    <details class="analysis-card analysis-fold"><summary id="analysis-dist-title">到達レベル分布</summary><div class="analysis-panel-body"><table class="analysis-table" aria-label="魔石なしとありの到達レベル分布"><thead><tr><th scope="col">到達レベル</th><th scope="col">魔石なし</th><th scope="col">魔石あり</th></tr></thead><tbody id="analysis-dist"></tbody></table></div></details>
+    <details class="analysis-card analysis-fold"><summary id="analysis-stock-title">ストック枚数別のキル率</summary>
+      <div class="analysis-panel-body"><p class="muted" id="analysis-stock-context"></p>
       <table class="analysis-table" aria-labelledby="analysis-stock-title"><thead><tr><th scope="col">ストック</th><th scope="col">キル率</th><th scope="col">未計算</th></tr></thead><tbody id="analysis-stock-rows"></tbody></table>
-    </section>
+    </div></details>
   </div>
 </div>
 </dialog>
@@ -638,6 +650,18 @@ function rollMagic() {
 }
 
 const analysisDialog=$('magic-analysis');
+const analysisPanels=[...analysisDialog.querySelectorAll('.analysis-fold')];
+function visibleAnalysisPanels(){return analysisPanels.filter(panel=>!panel.closest('[hidden]'));}
+function syncAnalysisFoldAll(){
+  $('analysis-fold-all').textContent=visibleAnalysisPanels().some(panel=>panel.open)?'すべて閉じる':'すべて開く';
+}
+$('analysis-fold-all').onclick=()=>{
+  const panels=visibleAnalysisPanels();
+  const open=!panels.some(panel=>panel.open);
+  for(const panel of panels)panel.open=open;
+  syncAnalysisFoldAll();
+};
+for(const panel of analysisPanels)panel.addEventListener('toggle',syncAnalysisFoldAll);
 let analysisBoard;
 function openMagicAnalysis(){
   const {board,stock,cx}=magicInputs();
@@ -685,6 +709,7 @@ function renderMagicAnalysis(){
     $('analysis-results').hidden=true;
     $('analysis-error').textContent=error.message;
     $('analysis-error').hidden=false;
+    syncAnalysisFoldAll();
     return;
   }
   const {before,after,branches,stockSweep,cxSweep}=result;
@@ -704,6 +729,7 @@ function renderMagicAnalysis(){
     return analysisRow('Lv.'+level,[p,after.dist[level]]);
   }));
   $('analysis-results').hidden=false;
+  syncAnalysisFoldAll();
 }
 $('analysis-close').onclick=()=>analysisDialog.close();
 for(const field of analysisDialog.querySelectorAll('input'))field.addEventListener('input',renderMagicAnalysis);
