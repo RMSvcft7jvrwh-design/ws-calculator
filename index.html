@@ -246,9 +246,11 @@ body:has(#magic-analysis[open]) {overflow:hidden}
 .analysis-table .track {height:5px;margin:3px 1px;background:#262437}
 .analysis-table .bar {background:var(--accent)}
 
+
+.million-import{border:1px solid var(--accent);border-radius:10px;padding:10px;display:grid;gap:8px;background:#211b30}.million-import[hidden]{display:none}.million-import h2{font-size:16px}.million-import a{color:var(--accent);font-size:13px}.million-import .burn-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.million-import .burn-fields label{display:grid;gap:4px;font-size:12px}.million-import button,.million-import select{min-height:44px}.million-import button:disabled{opacity:.45}.million-import .note{font-size:12px;color:var(--amber)}
 </style></head><body><main>
 <header class="row between"><h1>WS 山札計算機</h1><button id="reset" aria-label="初期値に戻す">↻</button></header>
-<div class="board-steppers">
+<section id="million-import" class="million-import" hidden aria-live="polite"><div class="row between"><h2 id="million-title">ミリオン連携</h2><a href="https://rmsvcft7jvrwh-design.github.io/million-checker/">チェッカーに戻る</a></div><p id="million-status" class="muted"></p><div id="million-burns" class="burn-fields"></div><button id="million-apply" type="button">打点列を反映</button><p id="million-magic" class="muted" hidden>相手ストック・元ストック内CXを確認し、魔石ガチャの「魔石込みで比較」を押すと加重平均を確認できます。通常の分布は魔石なしの比較基準です。</p><p class="note">未来のトップ盛り・ドラ・面差は未反映。ロコは実測値または仮定値を入力（確率分布による自動平均は未対応）。</p></section><div class="board-steppers">
   <div role="group" aria-labelledby="lv-label">
     <h2 id="lv-label">レベル</h2>
     <div class="stepper board-stepper"><button type="button" id="lv-minus" aria-label="レベルを1下げる">−</button><output id="lv" aria-label="レベル">Lv.1</output><button type="button" id="lv-plus" aria-label="レベルを1上げる">＋</button></div>
@@ -770,6 +772,42 @@ $('magic-stock-cx').oninput=e=>{magic.cx=e.target.value;renderMagic();};
 $('magic-roll').onclick=rollMagic;
 $('magic-draw').onanimationend=()=> $('magic-draw').classList.remove('magic-flash');
 $('magic-compare').onclick=openMagicAnalysis;
-loadRefreshFields();renderHits();render();
+
+const MILLION_PRESETS={"no":{"name":"通常9パン","burns":0,"magic":false},"yes":{"name":"魔石＋9パン","burns":0,"magic":true},"burn":{"name":"ロコ10パン","burns":1,"magic":false},"mb":{"name":"魔石→バーン","burns":1,"magic":true},"bm":{"name":"バーン→魔石","burns":1,"magic":true},"bb":{"name":"ロコ2枚バーン","burns":2,"magic":false}};
+const MILLION_BASE=[2,2,2,1,3,1,3,1,3];
+function parseMillionHash(hash){const m=/^#million-v1=(no|yes|burn|mb|bm|bb)$/.exec(hash);return m?{id:m[1],...MILLION_PRESETS[m[1]]}:null}
+function millionHits(preset,values){if(!preset||!Array.isArray(values)||values.length!==preset.burns||values.some(x=>!Number.isInteger(x)||x<0||x>4))return null;return [...values,...MILLION_BASE]}
+let importedMillion=null;
+function importMillion(){
+ const p=parseMillionHash(location.hash);importedMillion=p;
+ $('million-import').hidden=!p;if(!p)return;
+ $('million-title').textContent=p.name;
+ $('million-magic').hidden=!p.magic;
+ $('million-burns').replaceChildren();
+ for(let i=0;i<p.burns;i++){
+   const label=document.createElement('label'),sel=document.createElement('select');
+   label.textContent='ロコ '+(i+1)+'枚目のバーン';
+   sel.setAttribute('aria-label',label.textContent);
+   sel.append(new Option('未指定',''),...Array.from({length:5},(_,k)=>new Option(k+'点',String(k))));
+   sel.onchange=()=>{$('million-apply').disabled=[...$('million-burns').querySelectorAll('select')].some(x=>x.value==='');};
+   label.append(sel);$('million-burns').append(label);
+ }
+ $('million-apply').hidden=!p.burns;$('million-apply').disabled=!!p.burns;
+ $('million-status').textContent=p.burns?'バーンの点数を指定してから反映してください（現在の打点設定は保持）。':'通常の打点列を受け取りました。相手の盤面・山札は従来の設定を維持しています。';
+ if(!p.burns)applyMillion();
+}
+function applyMillion(){
+ if(!importedMillion)return;
+ const vals=[...$('million-burns').querySelectorAll('select')].map(el=>el.value===''?NaN:Number(el.value));
+ const hits=millionHits(importedMillion,vals);if(!hits)return;
+ s.count=hits.length;s.hits=[...hits,...Array(WS_MAX_HITS-hits.length).fill(0)];s.hitsExpanded=false;
+ if(importedMillion.magic)$('magic').open=true;
+ $('million-status').textContent='反映済み：'+hits.join('・')+'（'+hits.reduce((n,x)=>n+x,0)+'点）'+(importedMillion.magic?'／魔石あり：別途比較を実行':'');
+ renderHits();render();
+}
+$('million-apply').onclick=applyMillion;
+window.addEventListener('hashchange',importMillion);
+
+loadRefreshFields();renderHits();render();importMillion();
 if(location.protocol==='https:'&&'serviceWorker'in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>
