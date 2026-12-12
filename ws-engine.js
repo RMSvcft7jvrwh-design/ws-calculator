@@ -48,11 +48,12 @@ const WsEngine = (() => {
   }
 
   /* WS damage-only exact enumeration (rule 1.115 §§4.12, 9.1–9.4). */
-  function validateBoard({ deck, deckCX, waiting, waitingCX, level, clock, clockCX, hits }, withRefresh) {
+  function validateBoard(board, withRefresh = board.withRefresh, minDeck = 1) {
+    const { deck, deckCX, waiting, waitingCX, level, clock, clockCX, hits } = board;
     if (!Number.isInteger(level) || level < 0 || level > 3 ||
         !Number.isInteger(clock) || clock < 0 || clock > 6)
       throw new RangeError('レベルは0〜3、クロックは0〜6で指定してください。');
-    if (!Number.isInteger(deck) || deck < (withRefresh ? 0 : 1) || deck > 50 ||
+    if (!Number.isInteger(deck) || deck < minDeck || deck > 50 ||
         !Number.isInteger(deckCX) || deckCX < 0 || deckCX > Math.min(deck, 8))
       throw new RangeError('山札の枚数とCX枚数を確認してください。');
     if (!Array.isArray(hits) || !hits.length || hits.length > WS_MAX_HITS ||
@@ -72,7 +73,8 @@ const WsEngine = (() => {
   }
 
   function validate(board) {
-    validateBoard(board, true);
+    // The low-level refresh simulator also accepts a pending empty-deck interrupt.
+    validateBoard(board, true, 0);
   }
 
   function calculate(input) {
@@ -255,7 +257,12 @@ const WsEngine = (() => {
       stockSweep.push({value,...WsMagic.aggregate(magicBranches(board,value,cx),damage)});
     for(let value=0;value<=maxCX;value++)
       cxSweep.push({value,...WsMagic.aggregate(magicBranches(board,stock,value),damage)});
-    return {before,after,branches:branches.map(row=>({...row,result:damage(row.deckCX)})),stockSweep,cxSweep};
+    return {
+      before, after, stockSweep, cxSweep,
+      branches: branches.map(row => ({ ...row, result: damage(row.deckCX) })),
+      killDeltaPoints: 100 * (after.kill - before.kill),
+      partial: before.unknown > 0 || after.unknown > 0
+    };
   }
 
   return {

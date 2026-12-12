@@ -1,9 +1,9 @@
 // WS 山札計算機: オンライン時は最新版、オフライン時は最後に保存した画面。
 const CACHE_PREFIX = 'ws-calc-';
-const CACHE = CACHE_PREFIX + 'v3-engine1';
+const CACHE = CACHE_PREFIX + 'v3-research1';
 const SCOPE = new URL(self.registration.scope);
 const INDEX = new URL('index.html', SCOPE).href;
-const ASSETS = ['index.html', 'ws-engine.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
+const ASSETS = ['index.html', 'ws-engine.js', 'ws-request.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
   .map(path => new URL(path, SCOPE).href);
 const STATIC = new Set(ASSETS.filter(url => url !== INDEX));
 

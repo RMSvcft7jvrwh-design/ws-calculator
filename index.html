@@ -250,6 +250,10 @@ body:has(#magic-analysis[open]) {overflow:hidden}
 .million-import{border:1px solid var(--accent);border-radius:10px;padding:10px;display:grid;gap:8px;background:#211b30}.million-import[hidden]{display:none}.million-import h2{font-size:16px}.million-import a{color:var(--accent);font-size:13px}.million-import .burn-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.million-import .burn-fields label{display:grid;gap:4px;font-size:12px}.million-import button,.million-import select{min-height:44px}.million-import button:disabled{opacity:.45}.million-import .note{font-size:12px;color:var(--amber)}
 </style></head><body><main>
 <header class="row between"><h1>WS 山札計算機</h1><button id="reset" aria-label="初期値に戻す">↻</button></header>
+<div id="shared" class="million-import" hidden>
+  <p id="share-status" role="status"></p>
+  <button type="button" id="share-exit">元の設定に戻る</button>
+</div>
 <section id="million-import" class="million-import" hidden aria-live="polite"><div class="row between"><h2 id="million-title">ミリオン連携</h2><a href="https://rmsvcft7jvrwh-design.github.io/million-checker/">チェッカーに戻る</a></div><p id="million-status" class="muted"></p><div id="million-burns" class="burn-fields"></div><button id="million-apply" type="button">打点列を反映</button><p id="million-magic" class="muted" hidden>相手ストック・元ストック内CXを確認し、魔石ガチャの「魔石込みで比較」を押すと加重平均を確認できます。通常の分布は魔石なしの比較基準です。</p><p class="note">未来のトップ盛り・ドラ・面差は未反映。ロコは実測値または仮定値を入力（確率分布による自動平均は未対応）。</p></section><div class="board-steppers">
   <div role="group" aria-labelledby="lv-label">
     <h2 id="lv-label">レベル</h2>
@@ -342,11 +346,14 @@ body:has(#magic-analysis[open]) {overflow:hidden}
 </div>
 </dialog>
 <script src="ws-engine.js"></script>
+<script src="ws-request.js"></script>
 <script>
 'use strict';
 const { WS_MAX_HITS, WsRefresh, WsMagic, evaluateDamage, magicBranches, analyzeMagic } = WsEngine;
+window.WsRefresh = WsRefresh;
 const defaults=()=>({n:26,c:8,lv:1,ck:4,count:3,hitsExpanded:true,deckExpanded:true,hits:[2,2,2,...Array(WS_MAX_HITS-3).fill(0)]});
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(+v)?Math.trunc(+v):a));
+let savedSession = null;
 let s=defaults();try{const t=JSON.parse(localStorage.getItem('ws-calc-v1'));if(t){s.n=clamp(t.n,1,50);s.c=clamp(t.c,0,Math.min(8,s.n));s.lv=clamp(t.lv,0,3);s.ck=clamp(t.ck,0,6);s.count=clamp(t.count,1,WS_MAX_HITS);s.hitsExpanded=t.hitsExpanded!==false;s.deckExpanded=t.deckExpanded!==false;if(Array.isArray(t.hits))s.hits=s.hits.map((v,i)=>clamp(t.hits[i]??v,0,10));}}catch{}
 const $=id=>document.getElementById(id);
 const refreshDefaults=()=>({enabled:false,expanded:true,waiting:'0',waitingCX:'0',clockCX:'0'});
@@ -421,7 +428,9 @@ function renderMagic(){
   $('magic-stock-cx-note').textContent=Number.isInteger(cx)?(cx===0?'0枚と仮定':cx+'枚'):'未入力';
   const key=JSON.stringify(magicInputs());
   if(key!==magicSignature){magicSignature=key;resetMagicResults();}
-  try{localStorage.setItem('ws-calc-magic-v2',JSON.stringify(magic));}catch{}
+  if (!savedSession) {
+    try { localStorage.setItem('ws-calc-magic-v2', JSON.stringify(magic)); } catch {}
+  }
 }
 
 const pct=p=>(100*p).toFixed(2)+'%';
@@ -508,10 +517,10 @@ function renderMagicAnalysis(){
   const {before,after,branches,stockSweep,cxSweep}=result;
   $('analysis-before').textContent=pct(before.kill);
   $('analysis-after').textContent=pct(after.kill);
-  const raw=(after.kill-before.kill)*100, delta=Math.abs(raw)<0.005?0:raw;
+  const raw=result.killDeltaPoints, delta=Math.abs(raw)<0.005?0:raw;
   $('analysis-delta').textContent=(delta>0?'+':'')+delta.toFixed(2);
   $('analysis-unknown').textContent='リフレッシュ '+(withRefresh?'ON':'OFF')+' ／ 未計算率：なし '+pct(before.unknown)+'・あり '+pct(after.unknown);
-  $('analysis-note').hidden=before.unknown===0&&after.unknown===0;
+  $('analysis-note').hidden=!result.partial;
   $('analysis-branches').replaceChildren(...branches.map(({absorbed,p,result})=>analysisRow(absorbed+'枚',[p,result.kill,result.unknown],{bar:0})));
   $('analysis-stock-context').textContent='元ストック内CXは '+cx+'枚で固定。成立するストック枚数のみ表示。';
   $('analysis-cx-context').textContent='ストックは '+stock+'枚で固定。成立するCX枚数のみ表示。';
@@ -542,7 +551,62 @@ function renderHitPanel(){
   $('hits-summary').textContent=summary;
   $('hits-summary').title=summary;
 }
-function render(){renderHitPanel();renderMagic();$('lv').textContent='Lv.'+s.lv;$('ck').textContent=s.ck;$('lv-minus').disabled=s.lv===0;$('lv-plus').disabled=s.lv===3;$('ck-minus').disabled=s.ck===0;$('ck-plus').disabled=s.ck===6;$('count').value=s.count;$('n').value=s.n;$('cx-minus').disabled=s.c===0;$('cx-plus').disabled=s.c>=Math.min(8,s.n);$('no').textContent=s.n;$('co').textContent=s.c;$('deck').textContent=s.c+'/'+s.n;$('density').textContent=(100*s.c/s.n).toFixed(1)+'%';$('start').textContent='開始：'+s.lv+'-'+s.ck;[...$('clock').children].forEach((b,i)=>{b.classList.toggle('on',i<s.ck);b.setAttribute('aria-pressed',String(i<s.ck));});const r=renderRefresh(s.hits.slice(0,s.count));try{localStorage.setItem('ws-calc-v1',JSON.stringify(s));localStorage.setItem('ws-calc-refresh-v2',JSON.stringify(refresh));}catch{}$('dist').replaceChildren();if(!r){$('unknown').hidden=true;return;}for(let i=s.lv;i<=4;i++){const p=r.dist[i];const row=document.createElement('div');row.className='result';const a=document.createElement('b');a.textContent='Lv.'+i;const b=document.createElement('span');b.className='muted';b.textContent=i===4?'敗北':i===s.lv?'維持':'+'+(i-s.lv);const track=document.createElement('div');track.className='track';const bar=document.createElement('div');bar.className='bar';bar.style.width=Math.max(0,Math.min(100,p*100))+'%';bar.style.background=i===4?'var(--red)':i===s.lv?'var(--green)':i===s.lv+1?'#c49a45':'#d97736';track.append(bar);const pct=document.createElement('span');pct.className='pct';pct.textContent=(p*100).toFixed(2)+'%';row.append(a,b,track,pct);$('dist').append(row);} $('unknown').hidden=!refresh.enabled&&r.unknown<1e-10;$('unknown').textContent=(refresh.enabled?'未計算率：':'リフ未計算：')+(r.unknown*100).toFixed(2)+'%'+(r.unknown>0?'（各確率は下限）':'');}
+function render() {
+  renderHitPanel();
+  renderMagic();
+  $('lv').textContent='Lv.'+s.lv;
+  $('ck').textContent=s.ck;
+  $('lv-minus').disabled=s.lv===0;
+  $('lv-plus').disabled=s.lv===3;
+  $('ck-minus').disabled=s.ck===0;
+  $('ck-plus').disabled=s.ck===6;
+  $('count').value=s.count;
+  $('n').value=s.n;
+  $('cx-minus').disabled=s.c===0;
+  $('cx-plus').disabled=s.c>=Math.min(8,s.n);
+  $('no').textContent=s.n;
+  $('co').textContent=s.c;
+  $('deck').textContent=s.c+'/'+s.n;
+  $('density').textContent=(100*s.c/s.n).toFixed(1)+'%';
+  $('start').textContent='開始：'+s.lv+'-'+s.ck;
+  [...$('clock').children].forEach((b,i)=>{
+    b.classList.toggle('on',i<s.ck);
+    b.setAttribute('aria-pressed',String(i<s.ck));
+  });
+  const r=renderRefresh(s.hits.slice(0,s.count));
+  if (!savedSession) {
+    try {
+      localStorage.setItem('ws-calc-v1',JSON.stringify(s));
+      localStorage.setItem('ws-calc-refresh-v2',JSON.stringify(refresh));
+    } catch {}
+  }
+  $('dist').replaceChildren();
+  if(!r){$('unknown').hidden=true;return;}
+  for(let i=s.lv;i<=4;i++){
+    const p=r.dist[i];
+    const row=document.createElement('div');
+    row.className='result';
+    const a=document.createElement('b');
+    a.textContent='Lv.'+i;
+    const b=document.createElement('span');
+    b.className='muted';
+    b.textContent=i===4?'敗北':i===s.lv?'維持':'+'+(i-s.lv);
+    const track=document.createElement('div');
+    track.className='track';
+    const bar=document.createElement('div');
+    bar.className='bar';
+    bar.style.width=Math.max(0,Math.min(100,p*100))+'%';
+    bar.style.background=i===4?'var(--red)':i===s.lv?'var(--green)':i===s.lv+1?'#c49a45':'#d97736';
+    track.append(bar);
+    const pct=document.createElement('span');
+    pct.className='pct';
+    pct.textContent=(p*100).toFixed(2)+'%';
+    row.append(a,b,track,pct);
+    $('dist').append(row);
+  }
+  $('unknown').hidden=!refresh.enabled&&r.unknown<1e-10;
+  $('unknown').textContent=(refresh.enabled?'未計算率：':'リフ未計算：')+(r.unknown*100).toFixed(2)+'%'+(r.unknown>0?'（各確率は下限）':'');
+}
 function bindStepper(id,key,max){for(const [suffix,delta] of [['minus',-1],['plus',1]]){ $(id+'-'+suffix).onclick=()=>{const next=clamp(s[key]+delta,0,max);if(next!==s[key]){s[key]=next;render();}}; }}
 bindStepper('lv','lv',3);bindStepper('ck','ck',6);$('n').oninput=e=>{s.n=+e.target.value;s.c=Math.min(s.c,s.n);render();};function stepCX(delta){const next=clamp(s.c+delta,0,Math.min(8,s.n));if(next!==s.c){s.c=next;render();}}$('cx-minus').onclick=()=>stepCX(-1);$('cx-plus').onclick=()=>stepCX(1);$('count').onchange=e=>{s.count=+e.target.value;s.hitsExpanded=true;renderHits();render();};
 $('hits-collapse').onclick=()=>{s.hitsExpanded=!s.hitsExpanded;render();};
@@ -597,8 +661,48 @@ function applyMillion(){
  renderHits();render();
 }
 $('million-apply').onclick=applyMillion;
-window.addEventListener('hashchange',importMillion);
-
-loadRefreshFields();renderHits();render();importMillion();
+// Shared conditions are temporary, including any edits made while exploring them.
+function restoreLocation() {
+  const shared = location.hash.startsWith('#ws-');
+  if (analysisDialog.open) analysisDialog.close();
+  $('shared').hidden = !shared;
+  if (shared) {
+    savedSession ??= { s, refresh, magic, magicOpen: $('magic').open };
+    try {
+      const input = WsRequest.decode(location.hash);
+      s = { ...defaults(), n: input.deck, c: input.deckCX, lv: input.level, ck: input.clock,
+        count: input.hits.length, hits: [...input.hits, ...Array(WS_MAX_HITS-input.hits.length).fill(0)] };
+      refresh = { ...refreshDefaults(), enabled: input.withRefresh };
+      if (input.withRefresh) for (const key of refreshKeys) refresh[key] = String(input[key]);
+      magic = input.magic ? { stock: input.magic.stock, cx: String(input.magic.stockCX) } : magicDefaults();
+      $('magic').open = Boolean(input.magic);
+      $('share-status').textContent = '共有条件を表示中です。変更は端末に保存されません。';
+    } catch (error) {
+      // Never apply a partial input, nor leave another shared result on screen.
+      s = { ...savedSession.s, hits: savedSession.s.hits.slice() };
+      refresh = { ...savedSession.refresh };
+      magic = { ...savedSession.magic };
+      $('magic').open = false;
+      $('share-status').textContent = '共有条件を復元できません。' + error.message + ' 元の設定を表示しています。';
+    }
+  } else if (savedSession) {
+    ({ s, refresh, magic } = savedSession);
+    $('magic').open = savedSession.magicOpen;
+    savedSession = null;
+  }
+  $('magic-stock-cx').value = magic.cx;
+  resetMagicResults();
+  loadRefreshFields();
+  renderHits();
+  render();
+  importMillion();
+  if (shared && $('magic').open) openMagicAnalysis();
+}
+$('share-exit').onclick = () => { location.hash = ''; };
+window.addEventListener('hashchange', () => {
+  if (savedSession || location.hash.startsWith('#ws-')) restoreLocation();
+  else importMillion();
+});
+restoreLocation();
 if(location.protocol==='https:'&&'serviceWorker'in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>
