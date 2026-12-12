@@ -17,6 +17,8 @@ from threading import Event, Thread
 
 from playwright.sync_api import sync_playwright, expect
 
+from research_browser import check_images, check_research
+
 
 network_down = Event()
 
@@ -351,7 +353,16 @@ def run(url):
         print(f'{browser_type} mobile viewport; OFF/ON, input, offline reload and recalculation: PASS')
         for name, samples in elapsed.items():
             print(f'{name}: median {statistics.median(samples):.2f} ms; max {max(samples):.2f} ms')
-        browser.close()
+        if browser_type == 'chromium':
+            context.set_offline(True)
+        else:
+            network_down.set()
+        try:
+            check_research(context, url)
+        finally:
+            network_down.clear()
+            browser.close()
+    check_images()
 
 
 if __name__ == '__main__':
