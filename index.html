@@ -250,6 +250,10 @@ body:has(#magic-analysis[open]) {overflow:hidden}
 .million-import{border:1px solid var(--accent);border-radius:10px;padding:10px;display:grid;gap:8px;background:#211b30}.million-import[hidden]{display:none}.million-import h2{font-size:16px}.million-import a{color:var(--accent);font-size:13px}.million-import .burn-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.million-import .burn-fields label{display:grid;gap:4px;font-size:12px}.million-import button,.million-import select{min-height:44px}.million-import button:disabled{opacity:.45}.million-import .note{font-size:12px;color:var(--amber)}
 </style></head><body><main>
 <header class="row between"><h1>WS 山札計算機</h1><button id="reset" aria-label="初期値に戻す">↻</button></header>
+<div id="shared" class="million-import" hidden>
+  <p id="share-status" role="status"></p>
+  <button type="button" id="share-exit">元の設定に戻る</button>
+</div>
 <section id="million-import" class="million-import" hidden aria-live="polite"><div class="row between"><h2 id="million-title">ミリオン連携</h2><a href="https://rmsvcft7jvrwh-design.github.io/million-checker/">チェッカーに戻る</a></div><p id="million-status" class="muted"></p><div id="million-burns" class="burn-fields"></div><button id="million-apply" type="button">打点列を反映</button><p id="million-magic" class="muted" hidden>相手ストック・元ストック内CXを確認し、魔石ガチャの「魔石込みで比較」を押すと加重平均を確認できます。通常の分布は魔石なしの比較基準です。</p><p class="note">未来のトップ盛り・ドラ・面差は未反映。ロコは実測値または仮定値を入力（確率分布による自動平均は未対応）。</p></section><div class="board-steppers">
   <div role="group" aria-labelledby="lv-label">
     <h2 id="lv-label">レベル</h2>
@@ -341,223 +345,17 @@ body:has(#magic-analysis[open]) {overflow:hidden}
   </div>
 </div>
 </dialog>
+<script src="ws-engine.js"></script>
+<script src="ws-request.js"></script>
 <script>
-const WS_MAX_HITS = 20;
-/* WS damage-only exact enumeration (rule 1.115 §§4.12, 9.1–9.4). */
-(function (root) {
-  'use strict';
-
-  function validate({ deck, deckCX, waiting, waitingCX, level, clock, clockCX, hits }) {
-    if (!Number.isInteger(level) || level < 0 || level > 3 ||
-        !Number.isInteger(clock) || clock < 0 || clock > 6)
-      throw new RangeError('レベルは0〜3、クロックは0〜6で指定してください。');
-    for (const [name, total, cx] of [
-      ['山札', deck, deckCX], ['控え室', waiting, waitingCX], ['クロック', clock, clockCX]
-    ]) {
-      if (!Number.isInteger(total) || total < 0 || total > 50 ||
-          !Number.isInteger(cx) || cx < 0 || cx > Math.min(total, 8))
-        throw new RangeError(name + 'の枚数とCX枚数を確認してください。');
-    }
-    if (deck + waiting + clock + level > 50)
-      throw new RangeError('山札・控え室・クロック・レベル置場の合計は50枚以内です。');
-    if (deckCX + waitingCX + clockCX > 8)
-      throw new RangeError('山札・控え室・クロックのCX合計は8枚以内です。');
-    if (!Array.isArray(hits) || !hits.length || hits.length > WS_MAX_HITS ||
-        hits.some(hit => !Number.isInteger(hit) || hit < 0 || hit > 10))
-      throw new RangeError('打点は0〜10、打点列は1〜' + WS_MAX_HITS + '個で指定してください。');
-  }
-
-  function calculate(input) {
-    validate(input);
-    const { deck, deckCX, waiting, waitingCX, level, clock, clockCX, hits } = input;
-    const result = { levels: [0, 0, 0, 0, 0], finalClocks: {}, deckOut: 0,
-      uncalculated: 0, kill: 0, total: 0, maxRefresh: 0 };
-
-    // The initial clock is at most 6 cards, so it is entirely inside the next
-    // bottom-seven group. Its order cannot affect the modeled level choice.
-    const initialMask = (1 << clockCX) - 1;
-    let next = new Map();
-    // State: deck N/CX, waiting N/CX, level, clock length and CX bitmask.
-    // The bit at index 0 is the bottom clock card.
-    function add(s, p, refreshes) {
-      const key = s.join(',');
-      const current = next.get(key);
-      if (current) {
-        current.p += p;
-        current.refreshes = Math.max(current.refreshes, refreshes);
-      } else {
-        next.set(key, { s, p, refreshes });
-      }
-    }
-    function accept(s, p, refreshes) {
-      add(s, p, refreshes);
-    }
-    function draw(n, c, p, f) {
-      if (n > c) f(0, p * ((n - c) / n));
-      if (c) f(1, p * (c / n));
-    }
-    function count(bits) {
-      let n = 0;
-      while (bits) { bits &= bits - 1; n++; }
-      return n;
-    }
-
-    // Revealed non-CX count plus the CX flag fully describes the resolution
-    // zone of one packet: the first revealed CX always ends its reveals.
-    // hit=null means a check timing, not an active damage resolution.
-    function visit(s, p, refreshes, hit, revealed, canceled) {
-      let [n, c, w, wc, lv, cl, mask] = s;
-      result.maxRefresh = Math.max(result.maxRefresh, refreshes);
-
-      // §9.1: if both interrupts are due for this player, choose level first.
-      // This can supply a waiting room when the refresh point used the last card.
-      if (cl >= 7) {
-        const cx = count(mask & 127);
-        visit([n, c, w + 6, wc + cx - Number(cx === 7), lv + 1, cl - 7, mask >>> 7],
-          p, refreshes, hit, revealed, canceled);
-        return;
-      }
-      // Starting from level 4, no remaining event can undo the loss.
-      if (lv >= 4) {
-        result.levels[4] += p;
-        return;
-      }
-      if (n === 0) {
-        if (w) {
-          draw(w, wc, p, (cx, q) =>
-            visit([w - 1, wc - cx, 0, 0, lv, cl + 1, mask | (cx << cl)],
-              q, refreshes + 1, hit, revealed, canceled));
-          return;
-        }
-        if (!canceled) {
-          // §9.2.2.1 immediate loss during damage; §9.4.1.2 at checkpoints.
-          result.deckOut += p;
-          result.levels[lv] += p;
-          return;
-        }
-        // If the last card was a CX and waiting was empty, the empty refresh
-        // attempt ends. The canceled reveals then create a new waiting room,
-        // re-enabling refresh before the next packet.
-      }
-      if (hit === null) {
-        accept(s, p, refreshes);
-      } else if (canceled) {
-        visit([n, c, w + revealed + 1, wc + 1, lv, cl, mask],
-          p, refreshes, null, 0, false);
-      } else if (revealed === hit) {
-        visit([n, c, w, wc, lv, cl + hit, mask],
-          p, refreshes, null, 0, false);
-      } else {
-        draw(n, c, p, (cx, q) =>
-          visit([n - 1, c - cx, w, wc, lv, cl, mask],
-            q, refreshes, hit, revealed + (1 - cx), cx === 1));
-      }
-    }
-
-    visit([deck, deckCX, waiting, waitingCX, level, clock, initialMask], 1, 0, null, 0, false);
-    for (const hit of hits) {
-      if (!hit) continue;
-      const previous = next;
-      next = new Map();
-      for (const { s, p, refreshes } of previous.values()) visit(s, p, refreshes, hit, 0, false);
-    }
-    for (const { s, p } of next.values()) {
-      const [, , , , lv, cl] = s;
-      result.levels[lv] += p;
-      const key = lv + '-' + cl;
-      result.finalClocks[key] = (result.finalClocks[key] ?? 0) + p;
-    }
-    result.kill = result.levels[4] + result.deckOut;
-    result.total = result.levels.reduce((sum, p) => sum + p, result.uncalculated);
-    return result;
-  }
-
-  const api = { calculate, validate };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.WsRefresh = api;
-})(globalThis);
-</script><script>
 'use strict';
+const { WS_MAX_HITS, WsRefresh, WsMagic, evaluateDamage, magicBranches, analyzeMagic } = WsEngine;
+window.WsRefresh = WsRefresh;
 const defaults=()=>({n:26,c:8,lv:1,ck:4,count:3,hitsExpanded:true,deckExpanded:true,hits:[2,2,2,...Array(WS_MAX_HITS-3).fill(0)]});
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(+v)?Math.trunc(+v):a));
+let savedSession = null;
 let s=defaults();try{const t=JSON.parse(localStorage.getItem('ws-calc-v1'));if(t){s.n=clamp(t.n,1,50);s.c=clamp(t.c,0,Math.min(8,s.n));s.lv=clamp(t.lv,0,3);s.ck=clamp(t.ck,0,6);s.count=clamp(t.count,1,WS_MAX_HITS);s.hitsExpanded=t.hitsExpanded!==false;s.deckExpanded=t.deckExpanded!==false;if(Array.isArray(t.hits))s.hits=s.hits.map((v,i)=>clamp(t.hits[i]??v,0,10));}}catch{}
-function calculate(n,c,lv,ck,hits){let states=[{n,c,h:7*lv+ck,p:1}],unknown=0;for(const hit of hits){if(!hit)continue;const next=new Map();const add=(n,c,h,p)=>{if(!(p>0))return;const key=n+','+c+','+h;const t=next.get(key);if(t)t.p+=p;else next.set(key,{n,c,h,p});};for(const t of states){if(t.h>=28){add(0,0,28,t.p);continue;}let q=t.p;for(let i=0;i<hit;i++){const rem=t.n-i;if(rem<=1){unknown+=q;break;}const cancel=q*t.c/rem;add(rem-1,t.c-1,t.h,cancel);q*=Math.max(0,rem-t.c)/rem;if(q===0)break;if(i===hit-1){const h=Math.min(28,t.h+hit);add(h===28?0:rem-1,h===28?0:t.c,h,q);}}}states=[...next.values()];}const dist=[0,0,0,0,0];for(const t of states)dist[Math.min(4,Math.floor(t.h/7))]+=t.p;return {dist,unknown};}
 const $=id=>document.getElementById(id);
-const WsMagic = (() => {
-  function choose(n,k) {
-    if(k<0||k>n)return 0;
-    k=Math.min(k,n-k);
-    let result=1;
-    for(let i=1;i<=k;i++) result=result*(n-i+1)/i;
-    return result;
-  }
-  function distribution(n,c,s,k) {
-    if (![n,c,s,k].every(Number.isInteger)||n<1||s<0||n+s>50||c<0||c>n||k<0||k>s||c+k>8)
-      throw new RangeError('山札・ストックとCXの枚数を確認（山札＋ストックは50枚、CXは合計8枚まで）。');
-    const total=n+s, cx=c+k, normal=total-cx, denom=choose(total,s);
-    const branches=[];
-    for(let x=Math.max(0,s-normal);x<=Math.min(s,cx);x++)
-      branches.push({absorbed:x,deckCX:cx-x,p:choose(cx,x)*choose(normal,s-x)/denom});
-    return branches;
-  }
-  function sample(branches,u=Math.random()) {
-    if(!(u>=0&&u<1))throw new RangeError('抽選値は0以上1未満です。');
-    let accum=0;
-    for(const row of branches){accum+=row.p;if(u<accum)return row;}
-    return branches[branches.length-1]; // floating point tail only
-  }
-  function aggregate(branches,evaluate) {
-    const out={dist:[0,0,0,0,0],kill:0,unknown:0,deckOut:0};
-    for(const {deckCX,p} of branches){
-      const r=evaluate(deckCX);
-      for(let lv=0;lv<5;lv++)out.dist[lv]+=p*r.dist[lv];
-      out.kill+=p*r.kill;out.unknown+=p*r.unknown;out.deckOut+=p*r.deckOut;
-    }
-    return out;
-  }
-  return {distribution,sample,aggregate};
-})();
-function evaluateDamage(board) {
-  const {deck,deckCX,level,clock,hits,withRefresh}=board;
-  if(withRefresh){
-    const r=WsRefresh.calculate(board);
-    return {dist:r.levels,kill:r.kill,unknown:r.uncalculated,deckOut:r.deckOut};
-  }
-  const r=calculate(deck,deckCX,level,clock,hits);
-  return {...r,kill:r.dist[4],deckOut:0};
-}
-function magicBranches(board,stock,stockCX) {
-  const rows=WsMagic.distribution(board.deck,board.deckCX,stock,stockCX);
-  if(board.withRefresh){
-    WsRefresh.validate(board);
-    if(board.deck+stock+board.waiting+board.clock+board.level>50)
-      throw new RangeError('山札・ストック・控え室・クロック・レベル置場の合計は50枚以内です。');
-    if(board.deckCX+stockCX+board.waitingCX+board.clockCX>8)
-      throw new RangeError('山札・ストック・控え室・クロックのCX合計は8枚以内です。');
-  }
-  return rows;
-}
-
-function analyzeMagic(board,stock,cx,evaluate=deckCX=>evaluateDamage({...board,deckCX})) {
-  const branches=magicBranches(board,stock,cx);
-  // Every legal scenario changes only post-Magic deck CX. Reuse those at most nine damage runs.
-  const byCX=new Map();
-  const damage=deckCX=>{
-    if(!byCX.has(deckCX)) byCX.set(deckCX,evaluate(deckCX));
-    return byCX.get(deckCX);
-  };
-  const before=damage(board.deckCX);
-  const after=WsMagic.aggregate(branches,damage);
-  const maxStock=50-board.deck-(board.withRefresh?board.waiting+board.clock+board.level:0);
-  const maxCX=Math.min(stock,8-board.deckCX-(board.withRefresh?board.waitingCX+board.clockCX:0));
-  const stockSweep=[], cxSweep=[];
-  for(let value=cx;value<=maxStock;value++)
-    stockSweep.push({value,...WsMagic.aggregate(magicBranches(board,value,cx),damage)});
-  for(let value=0;value<=maxCX;value++)
-    cxSweep.push({value,...WsMagic.aggregate(magicBranches(board,stock,value),damage)});
-  return {before,after,branches:branches.map(row=>({...row,result:damage(row.deckCX)})),stockSweep,cxSweep};
-}
-
 const refreshDefaults=()=>({enabled:false,expanded:true,waiting:'0',waitingCX:'0',clockCX:'0'});
 const refreshKeys=['waiting','waitingCX','clockCX'];
 let refresh=refreshDefaults();
@@ -630,7 +428,9 @@ function renderMagic(){
   $('magic-stock-cx-note').textContent=Number.isInteger(cx)?(cx===0?'0枚と仮定':cx+'枚'):'未入力';
   const key=JSON.stringify(magicInputs());
   if(key!==magicSignature){magicSignature=key;resetMagicResults();}
-  try{localStorage.setItem('ws-calc-magic-v2',JSON.stringify(magic));}catch{}
+  if (!savedSession) {
+    try { localStorage.setItem('ws-calc-magic-v2', JSON.stringify(magic)); } catch {}
+  }
 }
 
 const pct=p=>(100*p).toFixed(2)+'%';
@@ -717,10 +517,10 @@ function renderMagicAnalysis(){
   const {before,after,branches,stockSweep,cxSweep}=result;
   $('analysis-before').textContent=pct(before.kill);
   $('analysis-after').textContent=pct(after.kill);
-  const raw=(after.kill-before.kill)*100, delta=Math.abs(raw)<0.005?0:raw;
+  const raw=result.killDeltaPoints, delta=Math.abs(raw)<0.005?0:raw;
   $('analysis-delta').textContent=(delta>0?'+':'')+delta.toFixed(2);
   $('analysis-unknown').textContent='リフレッシュ '+(withRefresh?'ON':'OFF')+' ／ 未計算率：なし '+pct(before.unknown)+'・あり '+pct(after.unknown);
-  $('analysis-note').hidden=before.unknown===0&&after.unknown===0;
+  $('analysis-note').hidden=!result.partial;
   $('analysis-branches').replaceChildren(...branches.map(({absorbed,p,result})=>analysisRow(absorbed+'枚',[p,result.kill,result.unknown],{bar:0})));
   $('analysis-stock-context').textContent='元ストック内CXは '+cx+'枚で固定。成立するストック枚数のみ表示。';
   $('analysis-cx-context').textContent='ストックは '+stock+'枚で固定。成立するCX枚数のみ表示。';
@@ -751,7 +551,62 @@ function renderHitPanel(){
   $('hits-summary').textContent=summary;
   $('hits-summary').title=summary;
 }
-function render(){renderHitPanel();renderMagic();$('lv').textContent='Lv.'+s.lv;$('ck').textContent=s.ck;$('lv-minus').disabled=s.lv===0;$('lv-plus').disabled=s.lv===3;$('ck-minus').disabled=s.ck===0;$('ck-plus').disabled=s.ck===6;$('count').value=s.count;$('n').value=s.n;$('cx-minus').disabled=s.c===0;$('cx-plus').disabled=s.c>=Math.min(8,s.n);$('no').textContent=s.n;$('co').textContent=s.c;$('deck').textContent=s.c+'/'+s.n;$('density').textContent=(100*s.c/s.n).toFixed(1)+'%';$('start').textContent='開始：'+s.lv+'-'+s.ck;[...$('clock').children].forEach((b,i)=>{b.classList.toggle('on',i<s.ck);b.setAttribute('aria-pressed',String(i<s.ck));});const r=renderRefresh(s.hits.slice(0,s.count));try{localStorage.setItem('ws-calc-v1',JSON.stringify(s));localStorage.setItem('ws-calc-refresh-v2',JSON.stringify(refresh));}catch{}$('dist').replaceChildren();if(!r){$('unknown').hidden=true;return;}for(let i=s.lv;i<=4;i++){const p=r.dist[i];const row=document.createElement('div');row.className='result';const a=document.createElement('b');a.textContent='Lv.'+i;const b=document.createElement('span');b.className='muted';b.textContent=i===4?'敗北':i===s.lv?'維持':'+'+(i-s.lv);const track=document.createElement('div');track.className='track';const bar=document.createElement('div');bar.className='bar';bar.style.width=Math.max(0,Math.min(100,p*100))+'%';bar.style.background=i===4?'var(--red)':i===s.lv?'var(--green)':i===s.lv+1?'#c49a45':'#d97736';track.append(bar);const pct=document.createElement('span');pct.className='pct';pct.textContent=(p*100).toFixed(2)+'%';row.append(a,b,track,pct);$('dist').append(row);} $('unknown').hidden=!refresh.enabled&&r.unknown<1e-10;$('unknown').textContent=(refresh.enabled?'未計算率：':'リフ未計算：')+(r.unknown*100).toFixed(2)+'%'+(r.unknown>0?'（各確率は下限）':'');}
+function render() {
+  renderHitPanel();
+  renderMagic();
+  $('lv').textContent='Lv.'+s.lv;
+  $('ck').textContent=s.ck;
+  $('lv-minus').disabled=s.lv===0;
+  $('lv-plus').disabled=s.lv===3;
+  $('ck-minus').disabled=s.ck===0;
+  $('ck-plus').disabled=s.ck===6;
+  $('count').value=s.count;
+  $('n').value=s.n;
+  $('cx-minus').disabled=s.c===0;
+  $('cx-plus').disabled=s.c>=Math.min(8,s.n);
+  $('no').textContent=s.n;
+  $('co').textContent=s.c;
+  $('deck').textContent=s.c+'/'+s.n;
+  $('density').textContent=(100*s.c/s.n).toFixed(1)+'%';
+  $('start').textContent='開始：'+s.lv+'-'+s.ck;
+  [...$('clock').children].forEach((b,i)=>{
+    b.classList.toggle('on',i<s.ck);
+    b.setAttribute('aria-pressed',String(i<s.ck));
+  });
+  const r=renderRefresh(s.hits.slice(0,s.count));
+  if (!savedSession) {
+    try {
+      localStorage.setItem('ws-calc-v1',JSON.stringify(s));
+      localStorage.setItem('ws-calc-refresh-v2',JSON.stringify(refresh));
+    } catch {}
+  }
+  $('dist').replaceChildren();
+  if(!r){$('unknown').hidden=true;return;}
+  for(let i=s.lv;i<=4;i++){
+    const p=r.dist[i];
+    const row=document.createElement('div');
+    row.className='result';
+    const a=document.createElement('b');
+    a.textContent='Lv.'+i;
+    const b=document.createElement('span');
+    b.className='muted';
+    b.textContent=i===4?'敗北':i===s.lv?'維持':'+'+(i-s.lv);
+    const track=document.createElement('div');
+    track.className='track';
+    const bar=document.createElement('div');
+    bar.className='bar';
+    bar.style.width=Math.max(0,Math.min(100,p*100))+'%';
+    bar.style.background=i===4?'var(--red)':i===s.lv?'var(--green)':i===s.lv+1?'#c49a45':'#d97736';
+    track.append(bar);
+    const pct=document.createElement('span');
+    pct.className='pct';
+    pct.textContent=(p*100).toFixed(2)+'%';
+    row.append(a,b,track,pct);
+    $('dist').append(row);
+  }
+  $('unknown').hidden=!refresh.enabled&&r.unknown<1e-10;
+  $('unknown').textContent=(refresh.enabled?'未計算率：':'リフ未計算：')+(r.unknown*100).toFixed(2)+'%'+(r.unknown>0?'（各確率は下限）':'');
+}
 function bindStepper(id,key,max){for(const [suffix,delta] of [['minus',-1],['plus',1]]){ $(id+'-'+suffix).onclick=()=>{const next=clamp(s[key]+delta,0,max);if(next!==s[key]){s[key]=next;render();}}; }}
 bindStepper('lv','lv',3);bindStepper('ck','ck',6);$('n').oninput=e=>{s.n=+e.target.value;s.c=Math.min(s.c,s.n);render();};function stepCX(delta){const next=clamp(s.c+delta,0,Math.min(8,s.n));if(next!==s.c){s.c=next;render();}}$('cx-minus').onclick=()=>stepCX(-1);$('cx-plus').onclick=()=>stepCX(1);$('count').onchange=e=>{s.count=+e.target.value;s.hitsExpanded=true;renderHits();render();};
 $('hits-collapse').onclick=()=>{s.hitsExpanded=!s.hitsExpanded;render();};
@@ -806,8 +661,48 @@ function applyMillion(){
  renderHits();render();
 }
 $('million-apply').onclick=applyMillion;
-window.addEventListener('hashchange',importMillion);
-
-loadRefreshFields();renderHits();render();importMillion();
+// Shared conditions are temporary, including any edits made while exploring them.
+function restoreLocation() {
+  const shared = location.hash.startsWith('#ws-');
+  if (analysisDialog.open) analysisDialog.close();
+  $('shared').hidden = !shared;
+  if (shared) {
+    savedSession ??= { s, refresh, magic, magicOpen: $('magic').open };
+    try {
+      const input = WsRequest.decode(location.hash);
+      s = { ...defaults(), n: input.deck, c: input.deckCX, lv: input.level, ck: input.clock,
+        count: input.hits.length, hits: [...input.hits, ...Array(WS_MAX_HITS-input.hits.length).fill(0)] };
+      refresh = { ...refreshDefaults(), enabled: input.withRefresh };
+      if (input.withRefresh) for (const key of refreshKeys) refresh[key] = String(input[key]);
+      magic = input.magic ? { stock: input.magic.stock, cx: String(input.magic.stockCX) } : magicDefaults();
+      $('magic').open = Boolean(input.magic);
+      $('share-status').textContent = '共有条件を表示中です。変更は端末に保存されません。';
+    } catch (error) {
+      // Never apply a partial input, nor leave another shared result on screen.
+      s = { ...savedSession.s, hits: savedSession.s.hits.slice() };
+      refresh = { ...savedSession.refresh };
+      magic = { ...savedSession.magic };
+      $('magic').open = false;
+      $('share-status').textContent = '共有条件を復元できません。' + error.message + ' 元の設定を表示しています。';
+    }
+  } else if (savedSession) {
+    ({ s, refresh, magic } = savedSession);
+    $('magic').open = savedSession.magicOpen;
+    savedSession = null;
+  }
+  $('magic-stock-cx').value = magic.cx;
+  resetMagicResults();
+  loadRefreshFields();
+  renderHits();
+  render();
+  importMillion();
+  if (shared && $('magic').open) openMagicAnalysis();
+}
+$('share-exit').onclick = () => { location.hash = ''; };
+window.addEventListener('hashchange', () => {
+  if (savedSession || location.hash.startsWith('#ws-')) restoreLocation();
+  else importMillion();
+});
+restoreLocation();
 if(location.protocol==='https:'&&'serviceWorker'in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>

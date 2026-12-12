@@ -1,13 +1,7 @@
-// Run with node --test tests/refresh.test.cjs. Exercise the engine as shipped in index.html.
+// Exercise the module shipped to both the PWA and CLI.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const html = fs.readFileSync(require('node:path').join(__dirname, '../index.html'), 'utf8');
-const [engine, ui] = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-const engineModule = { exports: {} };
-new Function('module', engine)(engineModule);
-const { calculate } = engineModule.exports;
-const legacy = new Function(ui.match(/function calculate.*(?=\nconst \$=)/)[0] + ';return calculate')();
+const { WsRefresh: { calculate }, calculateLegacy: legacy } = require('../ws-engine.js');
 const example = { level: 3, clock: 0, deck: 1, deckCX: 1,
   waiting: 3, waitingCX: 0, clockCX: 0, hits: [1, 1] };
 const near = (a, b, tolerance = 1e-12) =>

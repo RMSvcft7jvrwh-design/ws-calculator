@@ -1,14 +1,6 @@
-const { readFileSync }=require('node:fs');
-const { join }=require('node:path');
 const assert=require('node:assert/strict');
 const test=require('node:test');
-const html=readFileSync(join(__dirname,'../index.html'),'utf8');
-const [refresh,app]=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x=>x[1]);
-const m={exports:{}};
-new Function('module',refresh)(m);
-const legacy=app.match(/function calculate.*(?=\nconst \$=)/)[0];
-const newCode=app.slice(app.indexOf('const WsMagic ='),app.indexOf('const refreshDefaults'));
-const {WsMagic,magicBranches,evaluateDamage,analyzeMagic}=new Function('WsRefresh',legacy+'\n'+newCode+'\nreturn {WsMagic,magicBranches,evaluateDamage,analyzeMagic};')(m.exports);
+const {WsMagic,magicBranches,evaluateDamage,analyzeMagic}=require('../ws-engine.js');
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-12, a+' != '+b);
 const start={deck:4,deckCX:1,level:3,clock:6,waiting:10,waitingCX:0,clockCX:0,hits:[1],withRefresh:false};
 

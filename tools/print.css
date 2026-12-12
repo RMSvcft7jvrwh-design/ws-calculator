@@ -1,0 +1,24 @@
+/* Loaded by the renderer alone. Keep the original clock, KPIs, bars and tables. */
+body {padding: 16px}
+main {max-width: none; padding: 20px; gap: 14px}
+main > header {padding-bottom: 14px; border-bottom: 1px solid var(--line)}
+main > header h1 {flex: none}
+.case-id {font-weight: 700; color: var(--accent); text-align: right; overflow-wrap: anywhere}
+main button:not(.clock button), .analysis-fold > summary::after {display: none}
+.board-steppers > div {display: flex; align-items: center; justify-content: space-between; padding: 0 6px}
+.board-steppers h2 {color: var(--muted); margin: 0}
+.board-stepper {display: block}
+.clock {gap: 11px}
+.clock button {aspect-ratio: 5 / 6}
+#hits-summary {white-space: normal; overflow-wrap: anywhere; font-size: 17px; font-weight: 700; color: var(--text)}
+.conditions {display: flex; flex-wrap: wrap; gap: 6px 24px; color: var(--muted); font-size: 14px}
+.conditions:has(span:nth-child(4)) {display: grid; grid-template-columns: 1fr 1fr}
+.conditions span {white-space: nowrap}
+#density, .analysis-table, .analysis-kpi .muted, #analysis-unknown {font-size: 14px}
+#refresh-result {padding: 10px 14px}
+#kill {font-size: 28px}
+.dist {gap: 12px}
+.result {grid-template-columns: 45px 40px 1fr 78px; font-size: 17px}
+.unknown {font-size: 14px}
+.version {border-top: 1px solid var(--line); padding-top: 12px; font-size: 12px;
+  letter-spacing: .06em; text-align: right; color: var(--muted)}
