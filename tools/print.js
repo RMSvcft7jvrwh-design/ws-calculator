@@ -21,7 +21,7 @@
   const hits = $('hits-summary');
   hits.hidden = false;
   const conditions = ['リフレッシュ ' + $('refresh-state').textContent];
-  if (input.withRefresh) {
+  if (WsEngine.usesWaiting(input)) {
     conditions.push('控え室 CX ' + $('waitingCX').value + ' / ' + $('waiting').value + '枚',
       'クロック内CX ' + $('clockCX').value + '枚');
   }

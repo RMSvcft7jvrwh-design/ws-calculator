@@ -22,6 +22,7 @@ def change_hash(page, value):
 
 def check_research(context, url):
     inputs = json.loads((ROOT / 'examples/research.json').read_text(encoding='utf-8'))
+    inputs.extend(json.loads((ROOT / 'examples/options.json').read_text(encoding='utf-8')))
     base = dict(deck=4, deckCX=1, clock=6, level=3, hits=[1])
     inputs.extend([
         dict(base, magic=dict(stock=2, stockCX=1)),
@@ -114,4 +115,9 @@ def check_images():
             assert data.startswith(b'\x89PNG\r\n\x1a\n')
             width, height = struct.unpack('>II', data[16:24])
             assert width == 1280 and height > 800
-        print('Offline local PWA PNGs: PASS')
+        commands[2] = str(ROOT / 'examples/options.json')
+        result = subprocess.run(commands, capture_output=True, text=True, check=True,
+                                env={**os.environ, 'PYTHON': sys.executable})
+        for case in json.loads(result.stdout)['cases']:
+            assert Path(case['image']).is_file()
+        print('Offline local PWA PNGs (v1 and v2): PASS')

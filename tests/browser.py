@@ -18,6 +18,7 @@ from threading import Event, Thread
 from playwright.sync_api import sync_playwright, expect
 
 from research_browser import check_images, check_research
+from options_browser import check_options
 
 
 network_down = Event()
@@ -359,6 +360,7 @@ def run(url):
             network_down.set()
         try:
             check_research(context, url)
+            check_options(context, url)
         finally:
             network_down.clear()
             browser.close()
