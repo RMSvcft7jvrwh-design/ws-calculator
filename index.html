@@ -266,6 +266,10 @@ body:has(#magic-analysis[open]) {overflow:hidden}
   #hits-heading #count {padding-inline:1px}
 }
 #hits {align-items:end;touch-action:pan-x pan-y}
+#hits .effect-chip:focus-visible {outline-offset:-3px}
+@media(max-width:420px) {
+  #hits-heading:has(#hits-collapse[aria-expanded=false]) h2 span {display:none}
+}
 .effect-chip {display:grid;place-content:center;flex:none;min-width:58px;min-height:65px;gap:4px;padding:4px 7px;border-color:#69589c;background:#29223f;color:#e0d8ff;line-height:1.2;font-size:12px;font-weight:700}
 .effect-chip small {font-size:11px;font-weight:500;color:#c5b5fa}
 .effect-chip[data-type=stack] {background:#122f2b;border-color:#287568;color:var(--green)}
@@ -347,9 +351,10 @@ body:has(#option-editor[open]) {overflow:hidden}
 <div id="hits-settings"><button type="button" id="op-paused" hidden></button><div id="hits" class="hits-strip"></div><div id="presets" class="row presets"><span class="muted">一括入力</span></div></div>
 <p id="hits-summary" class="muted" aria-label="現在の打点列" hidden></p>
 <div class="row between line"><h2>到達レベル分布</h2><span id="start" class="muted"></span></div><div id="refresh-result" hidden><div class="row between"><strong>キル率</strong><output id="kill"></output></div><p id="deck-out" class="muted" hidden></p></div><div id="dist" class="dist" aria-live="polite"></div><div id="unknown" class="unknown" hidden></div>
+<p id="op-shortage" class="unknown" role="status" hidden></p>
 <details id="option-stats" hidden><summary>オプションの内訳</summary><div id="option-breakdown"></div></details>
-<details id="legacy-rules"><summary>計算条件</summary><p>無作為な山札からカードを順番にめくる厳密確率計算。CXが出た時点でキャンセルし、それまでにめくったカードも山から除外します。追加バーンも1回ごとにキャンセルを判定します。7クロックでレベルアップ、Lv.4で敗北。山札が尽きる分岐はリフ未計算として分離し、結果を100%に再正規化しません。トリガーによる防御側の山札変化、指定外の効果、回復は含みません。</p><p>入力は端末内に保存されます（保存可能なブラウザの場合）。通信や外部ライブラリは不要です。</p></details>
-<details id="refresh-rules" hidden><summary>計算条件</summary>
+<details id="legacy-rules"><summary>計算条件</summary><p>打点の間を2本指で広げるか「＋ オプション」で処理を追加します。追加したタブを押すと編集・複製・削除ができます。非CXにはイベントも含みます。</p><p>無作為な山札からカードを順番にめくる厳密確率計算。CXが出た時点でキャンセルし、それまでにめくったカードも山から除外します。追加バーンも1回ごとにキャンセルを判定します。7クロックでレベルアップ、Lv.4で敗北。山札が尽きる分岐はリフ未計算として分離し、結果を100%に再正規化しません。トリガーによる防御側の山札変化、指定外の効果、回復は含みません。</p><p>入力は端末内に保存されます（保存可能なブラウザの場合）。通信や外部ライブラリは不要です。</p></details>
+<details id="refresh-rules" hidden><summary>計算条件</summary><p>打点の間を2本指で広げるか「＋ オプション」で処理を追加します。追加したタブを押すと編集・複製・削除ができます。非CXにはイベントも含みます。</p>
 <p>打点と指定したオプションを、CX・非CXの確率分岐で計算します。同じ状態は統合し、乱数での試行は行いません。50枚・CX最大8枚。手札やストックなどの未入力の領域は今回のダメージ中に動かない前提です。トリガー・指定外の能力・回復は対象外です。</p>
 <p>リフレッシュ時は解決領域を混ぜません。リフダメはキャンセルされません。レベルアップはクロックの下7枚から非CXを優先して選びます。同じプレイヤーにレベルアップとリフレッシュが同時に発生したら、レベルアップを先に行う想定です。</p>
 <p>キル率はLv.4到達と山札切れによる敗北の合計です。山札切れだけで敗北した分は、その時点のレベルの行に含みます。 <a href="https://ws-tcg.com/rules/general_rule/">総合ルール Ver.1.115（4.12、9.1〜9.4）</a></p>
@@ -371,13 +376,13 @@ body:has(#option-editor[open]) {overflow:hidden}
       <label for="op-from">落とす位置<select id="op-from"><option value="bottom">山札の下</option><option value="top">山札の上</option></select></label>
       <label for="op-count"><span id="op-count-label">落とす枚数</span><select id="op-count"></select></label>
       <label for="op-target"><span id="op-target-label">数える対象</span><select id="op-target"><option value="cx">CX</option><option value="nonCX">非CX</option></select></label>
-      <label for="op-damage">Nの打点<select id="op-damage"></select></label>
+      <label for="op-damage">1回の打点（N）<select id="op-damage"></select></label>
       <label for="op-mode" class="op-full">追加ダメージ<select id="op-mode">
         <option value="check">チェック型　1枚以上でN点</option>
         <option value="x">X点型　X点を1回</option>
-        <option value="repeat">N点 × X回型　毎回キャンセル判定</option>
+        <option value="repeat">N点 × X回型　個別に判定</option>
       </select></label>
-      <label for="op-return" class="op-full">戻し方<select id="op-return"><option value="fixed">非CXを指定枚数戻す</option><option value="leaveCX">CXを指定枚数残し、他をすべて戻す</option></select></label>
+      <label for="op-return" class="op-full">戻し方<select id="op-return"><option value="fixed">非CXを指定枚数戻す</option><option value="leaveCX">CXを指定枚数残して戻す</option></select></label>
     </div>
     <div class="op-preview">
       <strong id="op-preview" aria-live="polite"></strong>
@@ -445,12 +450,22 @@ window.WsRefresh = WsRefresh;
 const defaults=()=>({n:26,c:8,lv:1,ck:4,count:3,options:[],hitsExpanded:true,deckExpanded:true,hits:[2,2,2,...Array(WS_MAX_HITS-3).fill(0)]});
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(+v)?Math.trunc(+v):a));
 let savedSession = null;
-let s=defaults();try{const t=JSON.parse(localStorage.getItem('ws-calc-v1'));if(t){s.n=clamp(t.n,1,50);s.c=clamp(t.c,0,Math.min(8,s.n));s.lv=clamp(t.lv,0,3);s.ck=clamp(t.ck,0,6);s.count=clamp(t.count,1,WS_MAX_HITS);s.hitsExpanded=t.hitsExpanded!==false;s.deckExpanded=t.deckExpanded!==false;if(Array.isArray(t.hits))s.hits=s.hits.map((v,i)=>clamp(t.hits[i]??v,0,10));}}catch{}
+let s=defaults();
 try {
-  const ops = JSON.parse(localStorage.getItem('ws-calc-v1'))?.options;
-  if (ops) {
-    WsEngine.validateOptions(ops, WS_MAX_HITS);
-    s.options = ops;
+  const t = JSON.parse(localStorage.getItem('ws-calc-v1'));
+  if (t) {
+    s.n = clamp(t.n, 1, 50);
+    s.c = clamp(t.c, 0, Math.min(8, s.n));
+    s.lv = clamp(t.lv, 0, 3);
+    s.ck = clamp(t.ck, 0, 6);
+    s.count = clamp(t.count, 1, WS_MAX_HITS);
+    s.hitsExpanded = t.hitsExpanded !== false;
+    s.deckExpanded = t.deckExpanded !== false;
+    if (Array.isArray(t.hits)) s.hits = s.hits.map((v, i) => clamp(t.hits[i] ?? v, 0, 10));
+    if (t.options) {
+      WsEngine.validateOptions(t.options, WS_MAX_HITS);
+      s.options = t.options;
+    }
   }
 } catch {}
 const $=id=>document.getElementById(id);
@@ -690,7 +705,7 @@ function renderHits() {
   $('op-paused').hidden = !paused;
   $('op-paused').textContent = '範囲外の' + paused + '件は休止中 ・ 回数を戻す';
   $('option-add').disabled = s.options.length >= WsEngine.WS_MAX_OPTIONS;
-  $('option-add').textContent = $('option-add').disabled ? '上限20件' : '＋ オプション';
+  $('option-add').textContent = $('option-add').disabled ? '上限' + WsEngine.WS_MAX_OPTIONS + '件' : '＋ オプション';
 }
 function renderHitPanel(){
   $('deck-settings').hidden=!s.deckExpanded;

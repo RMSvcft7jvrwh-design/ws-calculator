@@ -73,9 +73,10 @@ const WsRequest = (() => {
   function decode(hash) {
     const pattern = /^#ws-v([12])=(\d)-(\d)\/(\d{1,2})-(\d)\/(\d{1,2}(?:,\d{1,2})*)(?:\/([rw])(\d{1,2})-(\d)-(\d))?(?:\/m(\d{1,2})-(\d))?(?:\/o([a-z0-9.]+))?$/;
     const m = typeof hash === 'string' && hash.length <= 512 && pattern.exec(hash);
-    if (!m || m[0] !== hash || (m[1] === '2') !== Boolean(m[13]))
+    if (!m || m[0] !== hash)
       throw new TypeError('対応していない形式の共有URLです。');
-    const [, , level, clock, deck, deckCX, hits, pool, waiting, waitingCX, clockCX, stock, stockCX, ops] = m;
+    const [, version, level, clock, deck, deckCX, hits, pool, waiting, waitingCX, clockCX, stock, stockCX, ops] = m;
+    if ((version === '2') !== Boolean(ops)) throw new TypeError('URLの版とオプション指定が一致しません。');
     const input = { level: +level, clock: +clock, deck: +deck, deckCX: +deckCX, hits: hits.split(',').map(Number) };
     if (pool) Object.assign(input, {
       withRefresh: pool === 'r', waiting: +waiting, waitingCX: +waitingCX, clockCX: +clockCX

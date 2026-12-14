@@ -5,6 +5,9 @@ rather than the production engine's forward probability maps.
 """
 from fractions import Fraction as F
 from functools import lru_cache
+import json
+from pathlib import Path
+import subprocess
 import unittest
 
 
@@ -58,6 +61,50 @@ class Reference(unittest.TestCase):
             with self.subTest(board=board, hits=hits):
                 self.assertAlmostEqual(float(kill(*board, tuple(map(int, hits))) * 100),
                                        expected, places=6)
+
+    def test_mill_across_refresh(self):
+        # Enumerate one card at a time with exact fractions. These small decks
+        # refresh exactly once during the mill; later damage may refresh again.
+        def drops(n, c, w, wc, left, seen=0, penalty=None, weight=F(1)):
+            if n == 0:
+                for card, amount in enumerate((w - wc, wc)):
+                    if amount:
+                        yield from drops(w-1, wc-card, 0, 0, left, seen, card, weight * F(amount, w))
+            elif not left:
+                yield n, c, w, wc, seen, penalty, weight
+            else:
+                for card, amount in enumerate((n-c, c)):
+                    if amount:
+                        yield from drops(n-1, c-card, w+1, wc+card, left-1,
+                                         seen+card, penalty, weight * F(amount, n))
+
+        requests, expected = [], []
+        for size in range(1, 5):
+            for cx in range(size + 1):
+                for count in (size, size + 1, size + 2):
+                    for target in ('cx', 'nonCX'):
+                        for mode in ('check', 'x', 'repeat'):
+                            op = dict(type='mill', after=0, count=count, target=target,
+                                      mode=mode, **{'from': 'bottom'})
+                            if mode != 'x':
+                                op['damage'] = 2
+                            requests.append(dict(level=2, clock=5, clockCX=1, deck=size, deckCX=cx,
+                                                 waiting=4, waitingCX=1, hits=[3, 2], withRefresh=True,
+                                                 options=[op]))
+                            total = F(0)
+                            for n, c, w, wc, seen, penalty, p in drops(size, cx, 4, 1, count):
+                                x = seen if target == 'cx' else count - seen
+                                burns = {'check': [2] if x else [], 'x': [x], 'repeat': [2] * x}[mode]
+                                total += p * kill(2, 6, n, c, w, wc, 1 + penalty, burns + [3, 2])
+                            expected.append(total)
+        cli = Path(__file__).resolve().parents[1] / 'ws-cli.cjs'
+        report = subprocess.run(['node', str(cli)], input=json.dumps(requests), text=True,
+                                capture_output=True, check=True)
+        cases = json.loads(report.stdout)['cases']
+        self.assertEqual(len(cases), len(expected))
+        for row, exact in zip(cases, expected):
+            self.assertAlmostEqual(row['result']['kill'], float(exact), places=11, msg=row['input'])
+        print(f'{len(cases)} mill and refresh cases matched the rational reference.')
 
     def test_disputed_fixture(self):
         for clock, expected in [(6, 92.008370), (5, 78.913778)]:

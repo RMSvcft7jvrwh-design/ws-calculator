@@ -92,6 +92,7 @@ def check_options(context, url):
     fits()
     get('#op-save').tap()
     expect(chips.first).to_contain_text('逆圧縮')
+    expect(get('#op-shortage')).to_contain_text('足りない確率 100.00%')
     expect(chips).to_have_count(4)
     fits()
     snap('ordered')
@@ -111,6 +112,7 @@ def check_options(context, url):
     get('#analysis-close').tap()
     change_hash(page, '#ws-v2=3-6/6-3/0/o0b2ck1')
     expect(get('#kill')).to_have_text('45.00%')
+    expect(get('#op-shortage')).to_be_hidden()
     expect(chips).to_have_count(1)
     chips.first.tap()
     get('#op-delete').tap()
@@ -123,6 +125,11 @@ def check_options(context, url):
     expect(get('#option-stats')).to_be_hidden()
     expect(get('#count')).to_have_value('9')
     get('#reset').tap()
+    get('#count').select_option('20')
+    get('#hits-collapse').tap()
+    for width in (320, 375, 390, 414):
+        page.set_viewport_size({'width': width, 'height': 700})
+        fits()
     assert not errors, errors
     page.close()
     print('Offline ordered options, simulated spread, undo count change, magic, isolation and Million: PASS')

@@ -31,6 +31,9 @@ const WsOptions = (() => {
   }
   function breakdown(ops, stats) {
     $('option-stats').hidden = !stats;
+    const notice = $('op-shortage');
+    notice.hidden = true;
+    const shortages = [];
     const area = $('option-breakdown');
     area.replaceChildren();
     if (!stats) return;
@@ -40,6 +43,15 @@ const WsOptions = (() => {
     area.append(note);
     stats.forEach(({ reached, counts }, i) => {
       const op = ops[i];
+      if (op.type === 'stack' || op.mode === 'fixed') {
+        const short = counts.slice(0, op.count).reduce((sum, p) => sum + p, 0);
+        if (short > 0) {
+          const name = op.type === 'stack' ? '山札盛り' : '逆圧縮';
+          const kind = op.type === 'stack' ? target(op) : '非CX';
+          shortages.push(position(op.after) + 'の' + name + 'で、控え室の' + kind + 'が'
+            + op.count + '枚に足りない確率 ' + pct(short) + '。');
+        }
+      }
       const row = document.createElement('p');
       const title = document.createElement('strong');
       title.textContent = position(op.after) + '　' + describe(op);
@@ -51,6 +63,10 @@ const WsOptions = (() => {
         (op.type === 'mill' ? target(op) + '落下' : '移動') + '　' + values.join('・'));
       area.append(row);
     });
+    if (shortages.length) {
+      notice.textContent = shortages.join(' ') + ' ある分だけ移動しました。';
+      notice.hidden = false;
+    }
   }
 
   function setup(read, save) {
@@ -93,7 +109,7 @@ const WsOptions = (() => {
       $('op-preview').textContent = position(op.after) + '　' + describe(op);
       $('op-hint').textContent = mill
         ? 'Xは落ちた対象の枚数です。先行バーンは通常の打点欄に入れます。直前の打点がキャンセルされても落下します。'
-        : (back ? '戻した後、山札全体をシャッフルします。盛った順番も消えます。'
+        : (back ? (leave ? '残すCX以外をすべて戻します。' : '') + '山札全体をシャッフルし、盛った順番も消えます。'
           : '後から盛ったカードが一番上になります。') + '解決時の控え室にある分だけ移します。';
       const { options } = read();
       const same = edit !== -1 && options[edit].after === op.after;
