@@ -248,13 +248,68 @@ body:has(#magic-analysis[open]) {overflow:hidden}
 
 
 .million-import{border:1px solid var(--accent);border-radius:10px;padding:10px;display:grid;gap:8px;background:#211b30}.million-import[hidden]{display:none}.million-import h2{font-size:16px}.million-import a{color:var(--accent);font-size:13px}.million-import .burn-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.million-import .burn-fields label{display:grid;gap:4px;font-size:12px}.million-import button,.million-import select{min-height:44px}.million-import button:disabled{opacity:.45}.million-import .note{font-size:12px;color:var(--amber)}
+/* Only the entry button is visible until an effect has been added. */
+#hits-heading .hits-actions {gap:6px}
+#hits-heading h2 {white-space:nowrap}
+#option-add {min-height:44px;color:var(--accent);font-size:13px;padding:4px 7px;white-space:nowrap}
+#hits-heading #count {padding:4px 5px}
+@media(max-width:395px) {
+  #hits-heading h2 {font-size:14px}
+  #hits-heading .hits-actions {gap:4px}
+  #option-add {padding:4px}
+}
+@media(max-width:389px) {
+  #hits-heading h2 {font-size:13px}
+  #hits-heading h2 span {display:none}
+  #hits-heading .hits-actions {gap:3px}
+  #hits-heading button {padding-inline:4px;font-size:12px}
+  #hits-heading #count {padding-inline:1px}
+}
+#hits {align-items:end;touch-action:pan-x pan-y}
+#hits .effect-chip:focus-visible {outline-offset:-3px}
+@media(max-width:420px) {
+  #hits-heading:has(#hits-collapse[aria-expanded=false]) h2 span {display:none}
+}
+.effect-chip {display:grid;place-content:center;flex:none;min-width:58px;min-height:65px;gap:4px;padding:4px 7px;border-color:#69589c;background:#29223f;color:#e0d8ff;line-height:1.2;font-size:12px;font-weight:700}
+.effect-chip small {font-size:11px;font-weight:500;color:#c5b5fa}
+.effect-chip[data-type=stack] {background:#122f2b;border-color:#287568;color:var(--green)}
+.effect-chip[data-type=return] {background:#342916;border-color:#866335;color:var(--amber)}
+.effect-chip:not([data-type=mill]) small {color:inherit}
+#hits-summary.with-options {white-space:normal;overflow-wrap:anywhere;line-height:1.6}
+#option-stats {padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+#option-stats summary {font-size:13px;font-weight:700;color:var(--accent)}
+#option-stats strong {color:var(--text)}
+#option-stats p {overflow-wrap:anywhere}
+body:has(#option-editor[open]) {overflow:hidden}
+#option-editor {width:min(100%,460px);max-width:100%;max-height:94dvh;overscroll-behavior:contain;padding:16px 16px max(16px,env(safe-area-inset-bottom));background:var(--panel);color:var(--text);border:1px solid #49425e;border-radius:18px}
+#option-editor::backdrop {background:#04050cbb;backdrop-filter:blur(4px)}
+@media(max-width:480px) {#option-editor {margin:auto auto 0;border-radius:18px 18px 0 0}}
+#option-form {display:grid;gap:14px;font-size:14px}
+#option-form h2 {font-size:18px}
+#option-form button,#option-form select {min-height:44px;touch-action:manipulation}
+#option-form button {font-size:13px}
+#op-after {max-width:72%}
+.op-tabs {display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:5px}
+.op-tabs button,#op-tools button {padding:4px;font-weight:700}
+.op-tabs button[aria-pressed=true] {background:#30274a;color:#dfd6ff;border-color:var(--accent)}
+.op-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.op-fields label {display:grid;gap:5px;color:var(--muted);font-size:13px}
+.op-fields select {width:100%;min-width:0;padding-inline:6px}
+.op-full {grid-column:1/-1}
+.op-preview {border-radius:10px;background:#201c30;color:#e2daff;padding:12px;line-height:1.6}
+.op-preview p {margin-top:4px}
+#option-form #op-save {background:var(--accent);border:0;color:#1b1530;font-weight:800;font-size:16px}
+#op-tools button {flex:1}
+#op-tools :disabled {opacity:.4}
+#op-delete {color:var(--red)}
+#option-form [hidden] {display:none}
 </style></head><body><main>
 <header class="row between"><h1>WS 山札計算機</h1><button id="reset" aria-label="初期値に戻す">↻</button></header>
 <div id="shared" class="million-import" hidden>
   <p id="share-status" role="status"></p>
   <button type="button" id="share-exit">元の設定に戻る</button>
 </div>
-<section id="million-import" class="million-import" hidden aria-live="polite"><div class="row between"><h2 id="million-title">ミリオン連携</h2><a href="https://rmsvcft7jvrwh-design.github.io/million-checker/">チェッカーに戻る</a></div><p id="million-status" class="muted"></p><div id="million-burns" class="burn-fields"></div><button id="million-apply" type="button">打点列を反映</button><p id="million-magic" class="muted" hidden>相手ストック・元ストック内CXを確認し、魔石ガチャの「魔石込みで比較」を押すと加重平均を確認できます。通常の分布は魔石なしの比較基準です。</p><p class="note">未来のトップ盛り・ドラ・面差は未反映。ロコは実測値または仮定値を入力（確率分布による自動平均は未対応）。</p></section><div class="board-steppers">
+<section id="million-import" class="million-import" hidden aria-live="polite"><div class="row between"><h2 id="million-title">ミリオン連携</h2><a href="https://rmsvcft7jvrwh-design.github.io/million-checker/">チェッカーに戻る</a></div><p id="million-status" class="muted"></p><div id="million-burns" class="burn-fields"></div><button id="million-apply" type="button">打点列を反映</button><p id="million-magic" class="muted" hidden>相手ストック・元ストック内CXを確認し、魔石ガチャの「魔石込みで比較」を押すと加重平均を確認できます。通常の分布は魔石なしの比較基準です。</p><p class="note">未来のトップ盛りは「オプション」で手動追加。ドラ・面差は未反映。ロコは実測値または仮定値を入力（確率分布による自動平均は未対応）。</p></section><div class="board-steppers">
   <div role="group" aria-labelledby="lv-label">
     <h2 id="lv-label">レベル</h2>
     <div class="stepper board-stepper"><button type="button" id="lv-minus" aria-label="レベルを1下げる">−</button><output id="lv" aria-label="レベル">Lv.1</output><button type="button" id="lv-plus" aria-label="レベルを1上げる">＋</button></div>
@@ -290,18 +345,58 @@ body:has(#magic-analysis[open]) {overflow:hidden}
 <label class="row between" for="waitingCX">控え室のCX枚数<input id="waitingCX" type="number" inputmode="numeric" min="0" max="8" step="1"></label>
 <label class="row between" for="clockCX">現在のクロック内のCX枚数<input id="clockCX" type="number" inputmode="numeric" min="0" max="6" step="1"></label>
 </div>
+<p id="waiting-hint" class="muted" hidden>逆圧縮・盛りに控え室とクロック内CXを使います。山札が尽きた先は未計算です。</p>
 <p id="refresh-error" role="status" hidden></p>
-<div class="row between line" id="hits-heading"><h2>ダメージ回数</h2><div class="row hits-actions"><select id="count" aria-label="ダメージ回数"></select><button type="button" id="hits-collapse" aria-controls="hits-settings" aria-expanded="true">閉じる ▴</button></div></div>
-<div id="hits-settings"><div id="hits" class="hits-strip"></div><div id="presets" class="row presets"><span class="muted">一括入力</span></div></div>
+<div class="row between line" id="hits-heading"><h2><span>ダメージ</span>回数</h2><div class="row hits-actions"><select id="count" aria-label="ダメージ回数"></select><button type="button" id="option-add" aria-haspopup="dialog" aria-controls="option-editor">＋ オプション</button><button type="button" id="hits-collapse" aria-controls="hits-settings" aria-expanded="true">閉じる ▴</button></div></div>
+<div id="hits-settings"><button type="button" id="op-paused" hidden></button><div id="hits" class="hits-strip"></div><div id="presets" class="row presets"><span class="muted">一括入力</span></div></div>
 <p id="hits-summary" class="muted" aria-label="現在の打点列" hidden></p>
 <div class="row between line"><h2>到達レベル分布</h2><span id="start" class="muted"></span></div><div id="refresh-result" hidden><div class="row between"><strong>キル率</strong><output id="kill"></output></div><p id="deck-out" class="muted" hidden></p></div><div id="dist" class="dist" aria-live="polite"></div><div id="unknown" class="unknown" hidden></div>
-<details id="legacy-rules"><summary>計算条件</summary><p>無作為な山札からカードを順番にめくる厳密確率計算。CXが出た時点でキャンセルし、それまでにめくったカードも山から除外します。通常のキャンセル可能なダメージのみ対応。7クロックでレベルアップ、Lv.4で敗北。山札が尽きる分岐はリフ未計算として分離し、結果を100%に再正規化しません。トリガーによる防御側の山札変化、特殊効果、回復は含みません。</p><p>入力は端末内に保存されます（保存可能なブラウザの場合）。通信や外部ライブラリは不要です。</p></details>
-<details id="refresh-rules" hidden><summary>計算条件</summary>
-<p>通常のキャンセル可能なダメージだけを、CX・非CXの確率分岐で計算します。同じ状態は統合し、乱数での試行は行いません。50枚・CX最大8枚。手札やストックなどの未入力の領域は今回のダメージ中に動かない前提です。トリガー・特殊能力・回復は対象外です。</p>
+<p id="op-shortage" class="unknown" role="status" hidden></p>
+<details id="option-stats" hidden><summary>オプションの内訳</summary><div id="option-breakdown"></div></details>
+<details id="legacy-rules"><summary>計算条件</summary><p>打点の間を2本指で広げるか「＋ オプション」で処理を追加します。追加したタブを押すと編集・複製・削除ができます。非CXにはイベントも含みます。</p><p>無作為な山札からカードを順番にめくる厳密確率計算。CXが出た時点でキャンセルし、それまでにめくったカードも山から除外します。追加バーンも1回ごとにキャンセルを判定します。7クロックでレベルアップ、Lv.4で敗北。山札が尽きる分岐はリフ未計算として分離し、結果を100%に再正規化しません。トリガーによる防御側の山札変化、指定外の効果、回復は含みません。</p><p>入力は端末内に保存されます（保存可能なブラウザの場合）。通信や外部ライブラリは不要です。</p></details>
+<details id="refresh-rules" hidden><summary>計算条件</summary><p>打点の間を2本指で広げるか「＋ オプション」で処理を追加します。追加したタブを押すと編集・複製・削除ができます。非CXにはイベントも含みます。</p>
+<p>打点と指定したオプションを、CX・非CXの確率分岐で計算します。同じ状態は統合し、乱数での試行は行いません。50枚・CX最大8枚。手札やストックなどの未入力の領域は今回のダメージ中に動かない前提です。トリガー・指定外の能力・回復は対象外です。</p>
 <p>リフレッシュ時は解決領域を混ぜません。リフダメはキャンセルされません。レベルアップはクロックの下7枚から非CXを優先して選びます。同じプレイヤーにレベルアップとリフレッシュが同時に発生したら、レベルアップを先に行う想定です。</p>
 <p>キル率はLv.4到達と山札切れによる敗北の合計です。山札切れだけで敗北した分は、その時点のレベルの行に含みます。 <a href="https://ws-tcg.com/rules/general_rule/">総合ルール Ver.1.115（4.12、9.1〜9.4）</a></p>
 <p>入力は端末内に保存されます。計算に通信は不要です。</p></details>
 </main>
+<dialog id="option-editor" aria-labelledby="option-title">
+  <form id="option-form">
+    <header class="row between">
+      <h2 id="option-title">オプションを追加</h2>
+      <button type="button" id="option-cancel">閉じる</button>
+    </header>
+    <label class="row between" for="op-after">挿入位置<select id="op-after"></select></label>
+    <div class="op-tabs" role="group" aria-label="処理の種類">
+      <button type="button" data-type="mill">山落下バーン</button>
+      <button type="button" data-type="return">逆圧縮</button>
+      <button type="button" data-type="stack">山札盛り</button>
+    </div>
+    <div class="op-fields">
+      <label for="op-from">落とす位置<select id="op-from"><option value="bottom">山札の下</option><option value="top">山札の上</option></select></label>
+      <label for="op-count"><span id="op-count-label">落とす枚数</span><select id="op-count"></select></label>
+      <label for="op-target"><span id="op-target-label">数える対象</span><select id="op-target"><option value="cx">CX</option><option value="nonCX">非CX</option></select></label>
+      <label for="op-damage">1回の打点（N）<select id="op-damage"></select></label>
+      <label for="op-mode" class="op-full">追加ダメージ<select id="op-mode">
+        <option value="check">チェック型　1枚以上でN点</option>
+        <option value="x">X点型　X点を1回</option>
+        <option value="repeat">N点 × X回型　個別に判定</option>
+      </select></label>
+      <label for="op-return" class="op-full">戻し方<select id="op-return"><option value="fixed">非CXを指定枚数戻す</option><option value="leaveCX">CXを指定枚数残して戻す</option></select></label>
+    </div>
+    <div class="op-preview">
+      <strong id="op-preview" aria-live="polite"></strong>
+      <p class="muted" id="op-hint"></p>
+    </div>
+    <div class="row" id="op-tools">
+      <button type="button" id="op-prev" aria-label="同じ位置でひとつ前へ">← 前へ</button>
+      <button type="button" id="op-next" aria-label="同じ位置でひとつ後へ">後へ →</button>
+      <button type="button" id="op-copy">複製</button>
+      <button type="button" id="op-delete">削除</button>
+    </div>
+    <button type="submit" id="op-save">追加する</button>
+  </form>
+</dialog>
 <dialog id="magic-analysis" aria-labelledby="analysis-title">
 <div class="analysis-shell">
   <header class="row between analysis-header"><div><p class="muted">WS 山札計算機 / 研究用</p><h2 id="analysis-title">魔石分析</h2></div><button type="button" id="analysis-close" autofocus>閉じる</button></header>
@@ -345,17 +440,38 @@ body:has(#magic-analysis[open]) {overflow:hidden}
   </div>
 </div>
 </dialog>
-<script src="ws-engine.js"></script>
-<script src="ws-request.js"></script>
+<script src="ws-engine.js?v=3.1.0"></script>
+<script src="ws-request.js?v=3.1.0"></script>
+<script src="ws-options.js?v=3.1.0"></script>
 <script>
 'use strict';
 const { WS_MAX_HITS, WsRefresh, WsMagic, evaluateDamage, magicBranches, analyzeMagic } = WsEngine;
 window.WsRefresh = WsRefresh;
-const defaults=()=>({n:26,c:8,lv:1,ck:4,count:3,hitsExpanded:true,deckExpanded:true,hits:[2,2,2,...Array(WS_MAX_HITS-3).fill(0)]});
+const defaults=()=>({n:26,c:8,lv:1,ck:4,count:3,options:[],hitsExpanded:true,deckExpanded:true,hits:[2,2,2,...Array(WS_MAX_HITS-3).fill(0)]});
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(+v)?Math.trunc(+v):a));
 let savedSession = null;
-let s=defaults();try{const t=JSON.parse(localStorage.getItem('ws-calc-v1'));if(t){s.n=clamp(t.n,1,50);s.c=clamp(t.c,0,Math.min(8,s.n));s.lv=clamp(t.lv,0,3);s.ck=clamp(t.ck,0,6);s.count=clamp(t.count,1,WS_MAX_HITS);s.hitsExpanded=t.hitsExpanded!==false;s.deckExpanded=t.deckExpanded!==false;if(Array.isArray(t.hits))s.hits=s.hits.map((v,i)=>clamp(t.hits[i]??v,0,10));}}catch{}
+let s=defaults();
+try {
+  const t = JSON.parse(localStorage.getItem('ws-calc-v1'));
+  if (t) {
+    s.n = clamp(t.n, 1, 50);
+    s.c = clamp(t.c, 0, Math.min(8, s.n));
+    s.lv = clamp(t.lv, 0, 3);
+    s.ck = clamp(t.ck, 0, 6);
+    s.count = clamp(t.count, 1, WS_MAX_HITS);
+    s.hitsExpanded = t.hitsExpanded !== false;
+    s.deckExpanded = t.deckExpanded !== false;
+    if (Array.isArray(t.hits)) s.hits = s.hits.map((v, i) => clamp(t.hits[i] ?? v, 0, 10));
+    if (t.options) {
+      WsEngine.validateOptions(t.options, WS_MAX_HITS);
+      s.options = t.options;
+    }
+  }
+} catch {}
 const $=id=>document.getElementById(id);
+function activeOptions() { return s.options.filter(op => op.after <= s.count); }
+function needsPool() { return WsEngine.usesWaiting({withRefresh: refresh.enabled, options: activeOptions()}); }
+
 const refreshDefaults=()=>({enabled:false,expanded:true,waiting:'0',waitingCX:'0',clockCX:'0'});
 const refreshKeys=['waiting','waitingCX','clockCX'];
 let refresh=refreshDefaults();
@@ -377,15 +493,19 @@ function readNumericField(id){
 }
 function readBoard(hits) {
   const board={deck:s.n,deckCX:s.c,level:s.lv,clock:s.ck,hits,withRefresh:refresh.enabled};
-  if(refresh.enabled) Object.assign(board,{waiting:readNumericField('waiting'),
+  const ops = activeOptions();
+  if (ops.length) board.options = ops;
+  if(WsEngine.usesWaiting(board)) Object.assign(board,{waiting:readNumericField('waiting'),
     waitingCX:readNumericField('waitingCX'),clockCX:readNumericField('clockCX')});
   return board;
 }
 function renderRefresh(hits) {
   const enabled=refresh.enabled;
-  const expanded=enabled&&refresh.expanded;
+  const pool=needsPool();
+  const expanded=pool&&refresh.expanded;
+  $('waiting-hint').hidden=enabled||!expanded;
   $('refresh-fields').hidden=!expanded;
-  $('refresh-collapse').hidden=!enabled;
+  $('refresh-collapse').hidden=!pool;
   $('refresh-collapse').setAttribute('aria-expanded',String(expanded));
   $('refresh-collapse').textContent=expanded?'閉じる ▴':'設定 ▾';
   $('refresh-state').textContent=enabled?'ON':'OFF';
@@ -394,10 +514,9 @@ function renderRefresh(hits) {
   $('refresh-result').hidden=true;
   $('refresh-error').hidden=true;
   const board=readBoard(hits);
-  if(!enabled)return evaluateDamage(board);
   try {
     const result=evaluateDamage(board);
-    $('refresh-result').hidden=false;
+    $('refresh-result').hidden=!enabled&&!board.options;
     $('kill').textContent=(100*result.kill).toFixed(2)+'%';
     $('deck-out').hidden=result.deckOut===0;
     $('deck-out').textContent='うち山札切れによる敗北：'+(100*result.deckOut).toFixed(2)+'%';
@@ -472,7 +591,7 @@ function openMagicAnalysis(){
   $('analysis-cx').value=Number.isInteger(cx)?cx:'';
   $('analysis-refresh').checked=board.withRefresh;
   for(const key of refreshKeys) $('analysis-'+key).value=$(key).value;
-  $('analysis-context').textContent='開始 '+board.level+'-'+board.clock+' ／ 山札 CX '+board.deckCX+' / '+board.deck+'枚 ／ 打点 '+board.hits.join('・');
+  $('analysis-context').textContent='開始 '+board.level+'-'+board.clock+' ／ 山札 CX '+board.deckCX+' / '+board.deck+'枚 ／ 打点 '+WsOptions.sequence(board.hits,board.options);
   analysisDialog.showModal();
   analysisDialog.scrollTop=0;
   renderMagicAnalysis();
@@ -497,11 +616,12 @@ function analysisRow(label,values,{bar=null,current=false}={}){
 function renderMagicAnalysis(){
   if(!analysisDialog.open)return;
   const withRefresh=$('analysis-refresh').checked;
-  $('analysis-refresh-fields').hidden=!withRefresh;
+  const pool = WsEngine.usesWaiting({...analysisBoard,withRefresh});
+  $('analysis-refresh-fields').hidden=!pool;
   $('analysis-refresh-state').textContent=withRefresh?'ON':'OFF';
   $('analysis-error').hidden=true;
   const board={...analysisBoard,withRefresh};
-  if(withRefresh)for(const key of refreshKeys)board[key]=readNumericField('analysis-'+key);
+  if(pool)for(const key of refreshKeys)board[key]=readNumericField('analysis-'+key);
   const stock=readNumericField('analysis-stock'), cx=readNumericField('analysis-cx');
   let result;
   try{
@@ -538,7 +658,55 @@ for(const field of analysisDialog.querySelectorAll('input'))field.addEventListen
 function options(el,min,max,fmt=String){el.replaceChildren(...Array.from({length:max-min+1},(_,i)=>{const o=document.createElement('option');o.value=i+min;o.textContent=fmt(i+min);return o;}));}
 options($('count'),1,WS_MAX_HITS,i=>i+'回');
 for(let i=0;i<6;i++){const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','クロック'+(i+1));b.onclick=()=>{s.ck=s.ck===i+1?i:i+1;render();};$('clock').append(b);}for(let i=1;i<=5;i++){const b=document.createElement('button');b.textContent=i;b.onclick=()=>{for(let j=0;j<s.count;j++)s.hits[j]=i;renderHits();render();};$('presets').append(b);}
-function renderHits(){$('hits').replaceChildren();for(let i=0;i<s.count;i++){const wrap=document.createElement('label');wrap.className='hit';const span=document.createElement('span');span.className='muted';span.textContent=(i+1)+'回目';const sel=document.createElement('select');sel.setAttribute('aria-label',(i+1)+'回目の打点');options(sel,0,10);sel.value=s.hits[i];sel.onchange=()=>{s.hits[i]=+sel.value;render();};wrap.append(span,sel);$('hits').append(wrap);}}
+const makeChip = WsOptions.setup(() => s, (options, index) => {
+  const hadPool = needsPool();
+  s.options = options;
+  if (!hadPool && needsPool()) refresh.expanded = true;
+  s.hitsExpanded = true;
+  renderHits();
+  render();
+  const chip = $('hits').querySelectorAll('.effect-chip')[index];
+  if (chip) {
+    chip.focus({preventScroll:true});
+    chip.scrollIntoView({block:'nearest',inline:'nearest'});
+  } else $('option-add').focus({preventScroll:true});
+});
+$('op-paused').onclick = () => {
+  s.count = s.options.at(-1).after;
+  renderHits();
+  render();
+};
+function renderHits() {
+  const strip = $('hits');
+  const ops = activeOptions();
+  const items = [];
+  let index = 0;
+  for (let i = 0; i <= s.count; i++) {
+    while (ops[index]?.after === i) {
+      items.push(makeChip(ops[index], index));
+      index++;
+    }
+    if (i === s.count) break;
+    const wrap = document.createElement('label');
+    const span = document.createElement('span');
+    const sel = document.createElement('select');
+    wrap.className = 'hit';
+    span.className = 'muted';
+    span.textContent = (i+1)+'回目';
+    sel.setAttribute('aria-label', (i+1)+'回目の打点');
+    options(sel, 0, 10);
+    sel.value = s.hits[i];
+    sel.onchange = () => { s.hits[i] = +sel.value; render(); };
+    wrap.append(span, sel);
+    items.push(wrap);
+  }
+  strip.replaceChildren(...items);
+  const paused = s.options.length - ops.length;
+  $('op-paused').hidden = !paused;
+  $('op-paused').textContent = '範囲外の' + paused + '件は休止中 ・ 回数を戻す';
+  $('option-add').disabled = s.options.length >= WsEngine.WS_MAX_OPTIONS;
+  $('option-add').textContent = $('option-add').disabled ? '上限' + WsEngine.WS_MAX_OPTIONS + '件' : '＋ オプション';
+}
 function renderHitPanel(){
   $('deck-settings').hidden=!s.deckExpanded;
   $('deck-collapse').setAttribute('aria-expanded',String(s.deckExpanded));
@@ -547,7 +715,9 @@ function renderHitPanel(){
   $('hits-collapse').setAttribute('aria-expanded',String(s.hitsExpanded));
   $('hits-collapse').textContent=s.hitsExpanded?'閉じる ▴':'打点を編集 ▾';
   $('hits-summary').hidden=s.hitsExpanded;
-  const summary='打点：'+s.hits.slice(0,s.count).join('・');
+  const ops = activeOptions();
+  $('hits-summary').classList.toggle('with-options', !!ops.length);
+  const summary='打点：'+WsOptions.sequence(s.hits.slice(0,s.count), ops);
   $('hits-summary').textContent=summary;
   $('hits-summary').title=summary;
 }
@@ -580,6 +750,7 @@ function render() {
       localStorage.setItem('ws-calc-refresh-v2',JSON.stringify(refresh));
     } catch {}
   }
+  WsOptions.breakdown(activeOptions(), r?.optionStats);
   $('dist').replaceChildren();
   if(!r){$('unknown').hidden=true;return;}
   for(let i=s.lv;i<=4;i++){
@@ -613,7 +784,7 @@ $('hits-collapse').onclick=()=>{s.hitsExpanded=!s.hitsExpanded;render();};
 $('deck-collapse').onclick=()=>{s.deckExpanded=!s.deckExpanded;render();};$('reset').onclick=()=>{s=defaults();refresh=refreshDefaults();magic=magicDefaults();$('magic-stock-cx').value=magic.cx;$('magic').open=false;resetMagicResults();loadRefreshFields();renderHits();render();};
 $('refresh').onchange=e=>{refresh.enabled=e.target.checked;if(refresh.enabled)refresh.expanded=true;render();};
 $('refresh-collapse').onclick=()=>{
-  if(!refresh.enabled)return;
+  if(!needsPool())return;
   if(refresh.expanded&&$('refresh-fields').contains(document.activeElement))document.activeElement.blur();
   refresh.expanded=!refresh.expanded;
   render();
@@ -655,7 +826,7 @@ function applyMillion(){
  if(!importedMillion)return;
  const vals=[...$('million-burns').querySelectorAll('select')].map(el=>el.value===''?NaN:Number(el.value));
  const hits=millionHits(importedMillion,vals);if(!hits)return;
- s.count=hits.length;s.hits=[...hits,...Array(WS_MAX_HITS-hits.length).fill(0)];s.hitsExpanded=false;
+ s.options=[];s.count=hits.length;s.hits=[...hits,...Array(WS_MAX_HITS-hits.length).fill(0)];s.hitsExpanded=false;
  if(importedMillion.magic)$('magic').open=true;
  $('million-status').textContent='反映済み：'+hits.join('・')+'（'+hits.reduce((n,x)=>n+x,0)+'点）'+(importedMillion.magic?'／魔石あり：別途比較を実行':'');
  renderHits();render();
@@ -665,15 +836,16 @@ $('million-apply').onclick=applyMillion;
 function restoreLocation() {
   const shared = location.hash.startsWith('#ws-');
   if (analysisDialog.open) analysisDialog.close();
+  if ($('option-editor').open) $('option-editor').close();
   $('shared').hidden = !shared;
   if (shared) {
     savedSession ??= { s, refresh, magic, magicOpen: $('magic').open };
     try {
       const input = WsRequest.decode(location.hash);
       s = { ...defaults(), n: input.deck, c: input.deckCX, lv: input.level, ck: input.clock,
-        count: input.hits.length, hits: [...input.hits, ...Array(WS_MAX_HITS-input.hits.length).fill(0)] };
+        count: input.hits.length, options: input.options || [], hits: [...input.hits, ...Array(WS_MAX_HITS-input.hits.length).fill(0)] };
       refresh = { ...refreshDefaults(), enabled: input.withRefresh };
-      if (input.withRefresh) for (const key of refreshKeys) refresh[key] = String(input[key]);
+      if (WsEngine.usesWaiting(input)) for (const key of refreshKeys) refresh[key] = String(input[key]);
       magic = input.magic ? { stock: input.magic.stock, cx: String(input.magic.stockCX) } : magicDefaults();
       $('magic').open = Boolean(input.magic);
       $('share-status').textContent = '共有条件を表示中です。変更は端末に保存されません。';
